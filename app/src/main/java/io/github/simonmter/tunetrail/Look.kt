@@ -34,6 +34,9 @@ data class Look(
     val discSize: Float = 1f,
     val card: CardShape = CardShape.ROUND,
     val secret: String = "?",
+    val grooves: Int = 6,
+    val moving: Boolean = false,
+    val motion: Float = 1f, // how fast the wallpaper moves
 ) {
     fun toJson(): String = JSONObject()
         .put("accent", accent).put("second", second).put("background", background)
@@ -43,6 +46,7 @@ data class Look(
         .put("marker", marker.name).put("markers", markers).put("markerSize", markerSize.toDouble())
         .put("rim", rim.name).put("rimWidth", rimWidth.toDouble()).put("glow", glow.toDouble())
         .put("discSize", discSize.toDouble()).put("card", card.name).put("secret", secret)
+        .put("grooves", grooves).put("moving", moving).put("motion", motion.toDouble())
         .toString()
 
     companion object {
@@ -67,6 +71,7 @@ data class Look(
                 j.optInt("markers", d.markers), number("markerSize", d.markerSize), pick("rim", Rim.values(), d.rim),
                 number("rimWidth", d.rimWidth), number("glow", d.glow), number("discSize", d.discSize),
                 pick("card", CardShape.values(), d.card), j.optString("secret", d.secret),
+                j.optInt("grooves", d.grooves), j.optBoolean("moving", d.moving), number("motion", d.motion),
             )
         }
 
@@ -91,6 +96,7 @@ data class Look(
                 Marker.values().random(r), r.nextInt(9), 0.7f + r.nextFloat() * 0.8f, Rim.values().random(r),
                 0.5f + r.nextFloat() * 1.5f, if (r.nextBoolean()) r.nextFloat() else 0f, 1f,
                 CardShape.values().random(r), SECRETS.random(r),
+                3 + r.nextInt(12), r.nextBoolean(), 0.5f + r.nextFloat(),
             )
         }
     }

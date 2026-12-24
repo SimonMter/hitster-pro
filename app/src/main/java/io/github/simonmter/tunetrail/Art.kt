@@ -92,8 +92,9 @@ fun DrawScope.drawRecord(look: Look) {
     when (look.disc) {
         DiscStyle.PLAIN -> Unit
         DiscStyle.GROOVES -> {
-            val n = count(6)
-            for (i in 0 until n) drawCircle(line, r * (0.48f + 0.46f * i / n), style = Stroke(r * 0.012f))
+            val n = look.grooves
+            // Thinner lines when there are many, so that they stay apart.
+            for (i in 0 until n) drawCircle(line, r * (0.48f + 0.46f * i / n), style = Stroke(r * minOf(0.012f, 0.18f / n)))
         }
         DiscStyle.RAYS -> {
             val n = count(24)
@@ -214,7 +215,8 @@ fun DrawScope.drawGlow(look: Look, strength: Float) {
     )
 }
 
-fun DrawScope.drawBackdrop(look: Look) {
+/** [time] in seconds moves the pattern; 0 is its resting state. */
+fun DrawScope.drawBackdrop(look: Look, time: Float = 0f) {
     val back = Color(look.background)
     drawRect(back)
     val s = look.patternStrength
@@ -223,21 +225,28 @@ fun DrawScope.drawBackdrop(look: Look) {
     val unit = 40.dp.toPx()
     val random = Random(11)
     fun anywhere() = Offset(random.nextFloat() * size.width, random.nextFloat() * size.height)
+    /** Moves a height by [shift], wrapping around so that nothing runs out. */
+    fun wrap(y: Float, shift: Float) = ((y + shift) % (size.height + unit * 2) + size.height + unit * 2) % (size.height + unit * 2) - unit
     when (look.pattern) {
         Pattern.NONE -> Unit
-        Pattern.FADE -> drawRect(Brush.verticalGradient(listOf(Color(look.second).copy(alpha = 0.55f * s), Color.Transparent, Color(look.accent).copy(alpha = 0.35f * s))))
+        Pattern.FADE -> {
+            val sway = 0.25f * sin(time * 0.7f)
+            drawRect(Brush.verticalGradient(0f to Color(look.second).copy(alpha = 0.55f * s), 0.5f + sway to Color.Transparent, 1f to Color(look.accent).copy(alpha = 0.35f * s)))
+        }
         Pattern.DOTS -> {
-            var y = unit / 2
-            while (y < size.height) { var x = unit / 2; while (x < size.width) { drawCircle(a, unit * 0.08f, Offset(x, y)); x += unit }; y += unit }
+            val drift = (time * unit * 0.3f) % unit
+            var y = unit / 2 - unit + drift
+            while (y < size.height) { var x = unit / 2 - unit + drift; while (x < size.width) { drawCircle(a, unit * 0.08f, Offset(x, y)); x += unit }; y += unit }
         }
         Pattern.STRIPES -> {
-            var x = -size.height
+            var x = -size.height - unit * 1.2f + (time * unit * 0.5f) % (unit * 1.2f)
             while (x < size.width) { drawLine(a, Offset(x, size.height), Offset(x + size.height, 0f), unit * 0.3f); x += unit * 1.2f }
         }
         Pattern.GRID -> {
-            var x = 0f
+            val drift = (time * unit * 0.4f) % unit
+            var x = drift
             while (x < size.width) { drawLine(a, Offset(x, 0f), Offset(x, size.height), 2f); x += unit }
-            var y = 0f
+            var y = drift
             while (y < size.height) { drawLine(b, Offset(0f, y), Offset(size.width, y), 2f); y += unit }
         }
         Pattern.WAVES -> {
@@ -245,19 +254,32 @@ fun DrawScope.drawBackdrop(look: Look) {
             var i = 0
             while (y < size.height) {
                 val path = Path().apply {
-                    moveTo(0f, y)
-                    var x = 0f
+                    var x = -unit * 2 + (time * unit * (if (i % 2 == 0) 0.8f else 0.5f)) % (unit * 2)
+                    moveTo(x, y)
                     while (x < size.width) { quadraticTo(x + unit / 2, y - unit / 2, x + unit, y); quadraticTo(x + unit * 1.5f, y + unit / 2, x + unit * 2, y); x += unit * 2 }
                 }
                 drawPath(path, if (i++ % 2 == 0) a else b, style = Stroke(unit * 0.07f))
                 y += unit * 1.4f
             }
         }
-        Pattern.STARS -> repeat(70) { drawPath(polygon(anywhere(), 4, unit * (0.06f + random.nextFloat() * 0.18f), unit * 0.03f), if (it % 2 == 0) a else b) }
-        Pattern.CONFETTI -> repeat(90) { i ->
+        Pattern.STARS -> repeat(70) {
             val p = anywhere()
-            rotate(random.nextFloat() * 360f, p) { drawRect((if (i % 2 == 0) Color(look.accent) else Color(look.second)).copy(alpha = 0.6f * s), p, Size(unit * 0.25f, unit * 0.1f)) }
+            val radius = unit * (0.06f + random.nextFloat() * 0.18f)
+            val twinkle = if (time == 0f) 1f else 0.65f + 0.35f * sin(time * 3f + it * 1.7f)
+            drawPath(polygon(p, 4, radius * twinkle, unit * 0.03f), if (it % 2 == 0) a else b)
         }
-        Pattern.BUBBLES -> repeat(28) { drawCircle(if (it % 2 == 0) a else b, unit * (0.2f + random.nextFloat()), anywhere(), style = Stroke(unit * 0.06f)) }
+        Pattern.CONFETTI -> repeat(90) { i ->
+            val start = anywhere()
+            val turn = random.nextFloat() * 360f
+            val fall = unit * (0.8f + random.nextFloat() * 1.4f)
+            val p = Offset(start.x + unit * 0.3f * sin(time * 2f + i), wrap(start.y, time * fall))
+            rotate(turn + time * 120f, p) { drawRect((if (i % 2 == 0) Color(look.accent) else Color(look.second)).copy(alpha = 0.6f * s), p, Size(unit * 0.25f, unit * 0.1f)) }
+        }
+        Pattern.BUBBLES -> repeat(28) {
+            val radius = unit * (0.2f + random.nextFloat())
+            val start = anywhere()
+            val p = Offset(start.x + unit * 0.2f * sin(time + it), wrap(start.y, -time * unit * (0.3f + radius / unit * 0.4f)))
+            drawCircle(if (it % 2 == 0) a else b, radius, p, style = Stroke(unit * 0.06f))
+        }
     }
 }

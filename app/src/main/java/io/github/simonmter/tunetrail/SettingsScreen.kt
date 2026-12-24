@@ -85,10 +85,10 @@ internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit)
 private fun Label(text: String) = Text(text, fontSize = 16.sp)
 
 @Composable
-private fun Hint(text: String) = Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+internal fun Hint(text: String) = Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
 
 @Composable
-private fun Toggle(label: String, on: Boolean, change: (Boolean) -> Unit) {
+internal fun Toggle(label: String, on: Boolean, change: (Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val knob by animateDpAsState(if (on) 24.dp else 4.dp, label = "knob")
     val track by animateColorAsState(if (on) colors.primary else colors.background, label = "track")

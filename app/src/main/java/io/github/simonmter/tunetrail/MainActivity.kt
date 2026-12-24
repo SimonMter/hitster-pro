@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
                 ),
             ) {
                 Surface(Modifier.fillMaxSize()) {
-                    Canvas(Modifier.fillMaxSize()) { drawBackdrop(game.settings.look) }
+                    Backdrop(game.settings.look, Modifier.fillMaxSize())
                     Box(Modifier.safeDrawingPadding().padding(horizontal = 12.dp, vertical = 8.dp)) { App(game) }
                     // Outside the padding, so that the dimming covers the whole screen.
                     InfoCard(
@@ -88,6 +88,9 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         game.pause()
+        // Changed on leaving, as some launchers react badly while the app is on screen.
+        val settings = game.settings
+        AppIcon.apply(this, if (settings.matchIcon) AppIcon.nearest(settings.look) else AppIcon.VARIANTS.first())
     }
 }
 
@@ -105,7 +108,7 @@ private fun App(game: GameViewModel) {
                 Chip("Customize", game.customizing, Modifier.weight(1f)) { game.customizing = true }
             }
             if (game.customizing) {
-                CustomizePage(game.settings.look, game.store) { game.change(game.settings.copy(look = it)) }
+                CustomizePage(game.settings, game.store, game::change)
             } else {
                 SettingsPage(game.settings, game::change)
             }

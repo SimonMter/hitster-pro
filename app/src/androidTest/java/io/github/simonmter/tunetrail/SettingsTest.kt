@@ -1,6 +1,5 @@
 package io.github.simonmter.tunetrail
 
-import android.util.Log
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.performSemanticsAction
@@ -55,16 +54,5 @@ class SettingsTest {
         tap(rule.onAllNodesWithText("Use")[0])
         assertEquals(candy, store.load().look)
         tap(rule.onNodeWithText("Back to the original look"))
-    }
-
-    /** Talks to the real services, so it only reports what they say. */
-    @Test fun reportsOnlineYears() {
-        for ((artist, title, current) in listOf(
-            Triple("Rudi Carrell", "Wann wird's mal wieder richtig Sommer", 2007),
-            Triple("Danny & The Juniors", "At The Hop", 1983),
-            Triple("Boston", "More Than a Feeling", 1976),
-        )) {
-            Log.i("TunetrailTest", "year $title current=$current verdict=${Years.check(artist, title, current)}")
-        }
     }
 }

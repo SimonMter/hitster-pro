@@ -1,0 +1,14 @@
+<resources>
+    <color name="icon_tunetrail">#0E2A2E</color>
+    <color name="icon_neon">#0B0620</color>
+    <color name="icon_sunset">#3B1036</color>
+    <color name="icon_sea">#041C32</color>
+    <color name="icon_forest">#10261B</color>
+    <color name="icon_candy">#E8458B</color>
+    <color name="icon_paper">#2B2B2B</color>
+    <color name="icon_gold">#000000</color>
+    <color name="icon_coral">#2B0F12</color>
+    <color name="icon_sky">#10162B</color>
+    <color name="icon_violet">#24102A</color>
+    <color name="icon_lime">#1C1C22</color>
+</resources>

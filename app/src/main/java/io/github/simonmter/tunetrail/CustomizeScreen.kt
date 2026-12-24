@@ -33,7 +33,9 @@ private val BACKS = listOf(0xFF0E2A2E, 0xFF10162B, 0xFF000000, 0xFF24102A, 0xFF2
 
 /** The look editor: a live preview on top, the choices below. */
 @Composable
-fun CustomizePage(look: Look, store: SettingsStore, change: (Look) -> Unit) {
+fun CustomizePage(settings: Settings, store: SettingsStore, update: (Settings) -> Unit) {
+    val look = settings.look
+    fun change(value: Look) = update(settings.copy(look = value))
     var saved by remember { mutableStateOf((1..3).map { store.savedLook(it) }) }
     Column(Modifier.fillMaxSize()) {
         Preview(look)
@@ -63,11 +65,17 @@ fun CustomizePage(look: Look, store: SettingsStore, change: (Look) -> Unit) {
             Section("Wallpaper") {
                 Chips("Pattern", Pattern.entries, look.pattern, { it.label }) { change(look.copy(pattern = it)) }
                 Slide("Pattern strength", look.patternStrength, 0.1f..1f, 0.05f, ::percent) { change(look.copy(patternStrength = it)) }
+                Toggle("Moving wallpaper", look.moving) { change(look.copy(moving = it)) }
+                if (look.moving) Slide("Movement speed", look.motion, 0.25f..3f, 0.25f, ::percent) { change(look.copy(motion = it)) }
             }
             Section("Record") {
                 Chips("Design", DiscStyle.entries, look.disc, { it.label }) { change(look.copy(disc = it)) }
                 Chips("Material", Material.entries, look.material, { it.label }) { change(look.copy(material = it)) }
-                Slide("Amount of detail", look.detail, 0.4f..2f, 0.1f, ::percent) { change(look.copy(detail = it)) }
+                if (look.disc == DiscStyle.GROOVES) {
+                    Slide("Number of grooves", look.grooves.toFloat(), 1f..24f, 1f, { "${it.roundToInt()}" }) { change(look.copy(grooves = it.roundToInt())) }
+                } else {
+                    Slide("Amount of detail", look.detail, 0.4f..2f, 0.1f, ::percent) { change(look.copy(detail = it)) }
+                }
                 Slide("Size", look.discSize, 0.6f..1f, 0.05f, ::percent) { change(look.copy(discSize = it)) }
                 Slide("Glow", look.glow, 0f..1f, 0.1f, ::percent) { change(look.copy(glow = it)) }
             }
@@ -89,6 +97,10 @@ fun CustomizePage(look: Look, store: SettingsStore, change: (Look) -> Unit) {
                 Chips("Shape", CardShape.entries, look.card, { it.label }) { change(look.copy(card = it)) }
                 Chips("Hidden song symbol", Look.SECRETS, look.secret, Look::asText) { change(look.copy(secret = it)) }
             }
+            Section("App icon") {
+                Toggle("Match the theme", settings.matchIcon) { update(settings.copy(matchIcon = it)) }
+                Hint("The closest of ${AppIcon.VARIANTS.size} built-in colourings. It changes when you leave the app.")
+            }
             Chip("Back to the original look", false, Modifier.fillMaxWidth()) { change(Look()) }
         }
     }
@@ -99,7 +111,7 @@ private fun percent(v: Float) = "${(v * 100).roundToInt()}%"
 @Composable
 private fun Preview(look: Look) {
     Box(Modifier.fillMaxWidth().height(184.dp).clip(look.cardShape())) {
-        Canvas(Modifier.matchParentSize()) { drawBackdrop(look) }
+        Backdrop(look, Modifier.matchParentSize())
         Row(Modifier.fillMaxSize().padding(16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Box(
                 Modifier.weight(1f).height(110.dp).clip(look.cardShape()).background(MaterialTheme.colorScheme.surfaceContainer),
