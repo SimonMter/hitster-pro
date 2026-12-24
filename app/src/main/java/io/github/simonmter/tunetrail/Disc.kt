@@ -13,6 +13,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.semantics.Role
@@ -25,11 +28,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlin.math.atan2
 
-private const val IDLE_DEGREES_PER_SECOND = 200f // 33 rpm
 private const val SAMPLE_MILLIS = 100L
-
-private val Vinyl = Color(0xFF071719)
-private val Groove = Color(0xFF1C3A40)
 
 /**
  * The record. It turns while music plays. Tap it to play or pause; turn it clockwise with a
@@ -46,7 +45,13 @@ fun Disc(
     accent: Color,
     ink: Color,
     modifier: Modifier = Modifier,
+    settings: Settings = Settings(),
 ) {
+    val vinyl = lerp(ink, Color.Black, 0.5f)
+    val groove = lerp(ink, Color.White, 0.08f)
+    val idle = settings.rpm * 6f // degrees per second
+    val options by rememberUpdatedState(settings)
+    val haptic = LocalHapticFeedback.current
     var angle by remember { mutableFloatStateOf(0f) }
     var held by remember { mutableStateOf(false) }
     var spinning by remember { mutableStateOf(false) }
@@ -59,11 +64,11 @@ fun Disc(
 
     // Turn on its own. Capped, because a disc at 20x would only flicker.
     if (playing && !held) {
-        LaunchedEffect(speed) {
+        LaunchedEffect(speed, idle) {
             var last = withFrameNanos { it }
             while (true) {
                 val now = withFrameNanos { it }
-                angle = (angle + (now - last) / 1e9f * IDLE_DEGREES_PER_SECOND * minOf(speed, 4f)) % 360f
+                angle = (angle + (now - last) / 1e9f * idle * minOf(speed, 4f)) % 360f
                 last = now
             }
         }
@@ -81,7 +86,10 @@ fun Disc(
                 val raw = travelled / seconds
                 // Average two samples against jitter, but stop at once when the finger rests.
                 val velocity = if (raw == 0f) 0f else if (previous == 0f) raw else (raw + previous) / 2
-                spin(spinSpeed(velocity), seconds)
+                val o = options
+                val target = spinSpeed(velocity, o.maxSpeed, o.turnsForMax * 360f, o.rewind)
+                spin(target, seconds)
+                if (o.haptics && target != 1f) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 previous = raw
                 travelled = 0f
                 last = now
@@ -140,15 +148,24 @@ fun Disc(
     ) {
         Canvas(Modifier.matchParentSize().graphicsLayer { rotationZ = angle }) {
             val r = size.minDimension / 2
-            drawCircle(Vinyl, r)
+            drawCircle(vinyl, r)
             drawCircle(accent, r * 0.99f, style = Stroke(r * 0.02f))
-            for (i in 0..5) drawCircle(Groove, r * (0.5f + i * 0.08f), style = Stroke(r * 0.012f))
+            when (settings.discStyle) {
+                DiscStyle.GROOVES -> for (i in 0..5) drawCircle(groove, r * (0.5f + i * 0.08f), style = Stroke(r * 0.012f))
+                DiscStyle.RAYS -> for (i in 0 until 24) rotate(i * 15f) {
+                    drawLine(groove, center + Offset(0f, -r * 0.45f), center + Offset(0f, -r * 0.93f), r * 0.03f)
+                }
+                DiscStyle.PLAIN -> Unit
+            }
             drawCircle(accent, r * 0.38f)
             // A trail of growing dots (as in the app icon) makes the turning visible.
-            listOf(0.55f to 0.03f, 0.68f to 0.045f, 0.81f to 0.06f).forEachIndexed { i, (distance, dot) ->
-                rotate(i * 24f) { drawCircle(accent, r * dot, center + Offset(0f, -r * distance)) }
+            for (i in 0 until settings.dots) {
+                val step = if (settings.dots > 1) i / (settings.dots - 1f) else 1f
+                rotate(i * 24f) { drawCircle(accent, r * (0.03f + 0.03f * step), center + Offset(0f, -r * (0.55f + 0.26f * step))) }
             }
         }
-        Text(if (playing) "Pause" else "Play", color = ink, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        if (settings.discLabel) {
+            Text(if (playing) "Pause" else "Play", color = ink, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }

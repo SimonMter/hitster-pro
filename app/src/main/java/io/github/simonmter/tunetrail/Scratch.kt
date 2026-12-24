@@ -17,6 +17,8 @@ const val SCRATCH_RATE = 44100
 class ScratchVoice {
     /** -1 (fast backwards) to 1 (fast forwards); 0 is silence. */
     @Volatile var motion = 0f
+    @Volatile var volume = 1f
+    @Volatile var tone = 1f
 
     private val random = Random(1)
     private var level = 0f
@@ -31,7 +33,7 @@ class ScratchVoice {
         val m = motion.coerceIn(-1f, 1f)
         val strength = abs(m)
         val targetLevel = if (strength == 0f) 0f else 0.35f + 0.65f * strength
-        val targetPitch = (500f + 2500f * strength) * (if (m < 0) 0.7f else 1f)
+        val targetPitch = (500f + 2500f * strength) * (if (m < 0) 0.7f else 1f) * tone
         for (i in out.indices) {
             level += (targetLevel - level) * 0.003f // a few milliseconds of fade, to avoid clicks
             pitch += (targetPitch - pitch) * 0.002f
@@ -42,7 +44,7 @@ class ScratchVoice {
             low += f * band
             val high = (random.nextFloat() * 2 - 1) - low - 0.18f * band
             band += f * high
-            out[i] = (band * level * 0.12f).coerceIn(-1f, 1f).times(Short.MAX_VALUE).toInt().toShort()
+            out[i] = (band * level * 0.12f * volume).coerceIn(-1f, 1f).times(Short.MAX_VALUE).toInt().toShort()
         }
     }
 }
@@ -53,8 +55,10 @@ class ScratchSound {
     private var thread: Thread? = null
     @Volatile private var held = false
 
-    fun start() {
+    fun start(volume: Float, tone: Float) {
         stop()
+        voice.volume = volume
+        voice.tone = tone
         voice.motion = 0f
         held = true
         thread = Thread(::play, "scratch").apply { start() }

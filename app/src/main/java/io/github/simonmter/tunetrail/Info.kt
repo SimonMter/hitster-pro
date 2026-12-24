@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -41,12 +42,12 @@ fun InfoButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
         modifier
             .size(48.dp)
             .clip(CircleShape)
-            .border(2.dp, Amber, CircleShape)
+            .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
             .clickable(onClick = onClick)
             .semantics { contentDescription = "Information" },
         contentAlignment = Alignment.Center,
     ) {
-        Text("i", color = Amber, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("i", color = MaterialTheme.colorScheme.primary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -75,18 +76,18 @@ fun InfoCard(visible: Boolean, title: String, message: String, onClose: () -> Un
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(32.dp))
-                    .background(Panel)
-                    .border(2.dp, Amber, RoundedCornerShape(32.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(32.dp))
                     .pointerInput(Unit) { detectTapGestures { } } // taps on the card do not close it
                     .padding(24.dp),
                 Arrangement.spacedBy(16.dp),
                 Alignment.CenterHorizontally,
             ) {
-                Text(shown.first, color = Amber, fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                Text(shown.first, color = MaterialTheme.colorScheme.primary, fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
                 Text(
                     shown.second,
                     Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()),
-                    color = Sand,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 17.sp,
                     textAlign = TextAlign.Center,
                 )

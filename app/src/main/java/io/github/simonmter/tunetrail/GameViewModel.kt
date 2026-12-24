@@ -12,21 +12,38 @@ import androidx.media3.common.Player
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-enum class Screen { HOME, SCAN, PLAYER }
+enum class Screen { HOME, SCAN, PLAYER, SETTINGS }
 
-/** [guessed] marks a song that did not come from a song list and may be wrong. */
-data class Answer(val artist: String, val title: String, val year: String, val guessed: Boolean = false)
+/**
+ * [guessed] marks a song that did not come from a song list and may be wrong.
+ * [yearNote] explains a year that was corrected online.
+ */
+data class Answer(
+    val artist: String,
+    val title: String,
+    val year: String,
+    val guessed: Boolean = false,
+    val yearNote: String? = null,
+    val checkingYear: Boolean = false,
+)
 
 class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val lists = SongLists(File(app.filesDir, "lists").apply { mkdirs() })
     private val fallback = Fallback(File(app.filesDir, "lists"))
     val player = TurboPlayer(app)
     private val scratch = ScratchSound()
+    private val store = SettingsStore(app)
+    var settings by mutableStateOf(store.load())
+        private set
+    private var yearJob: Job? = null
+    private var clipJob: Job? = null
+    private var pickStart = false
 
     var screen by mutableStateOf(Screen.HOME)
         private set
@@ -53,11 +70,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         get() = when {
             loading -> null
             error != null -> error
-            // Available before the reveal too, so nobody trusts a guessed song by mistake.
-            answer?.guessed == true ->
-                "This song is not from the song list. It was found by searching, so the song or year " +
-                    "might be wrong. The year printed on your card counts."
-            else -> null
+            else -> answer?.let { a ->
+                // Available before the reveal too, so nobody trusts a guessed song by mistake.
+                listOfNotNull(
+                    ("This song is not from the song list. It was found by searching, so the song or year " +
+                        "might be wrong. The year printed on your card counts.").takeIf { a.guessed },
+                    // The years themselves would give the answer away.
+                    if (revealed) a.yearNote else a.yearNote?.let { "The year was corrected. Reveal the song to see how." },
+                ).joinToString("\n\n").ifEmpty { null }
+            }
         }
 
     private var job: Job? = null
@@ -71,7 +92,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     init {
         player.exo.addListener(object : Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = update()
-            override fun onPlaybackStateChanged(playbackState: Int) = update()
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY && pickStart) {
+                    pickStart = false
+                    val length = player.exo.duration
+                    if (settings.randomStart && length > 0) player.exo.seekTo((length * 0.6 * Math.random()).toLong())
+                    startClip()
+                }
+                update()
+            }
             override fun onPlayerError(e: PlaybackException) {
                 error = "Playback failed: ${e.errorCodeName}"
             }
@@ -94,6 +123,46 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun home() {
         stop()
         screen = Screen.HOME
+    }
+
+    fun openSettings() {
+        screen = Screen.SETTINGS
+    }
+
+    fun change(value: Settings) {
+        settings = value
+        store.save(value)
+    }
+
+    /** Pauses once, after the chosen number of seconds of listening. Play then carries on. */
+    private fun startClip() {
+        val millis = settings.clipSeconds * 1000L
+        if (millis == 0L) return
+        clipJob?.cancel()
+        val from = player.exo.currentPosition
+        clipJob = viewModelScope.launch {
+            while (player.exo.currentPosition < from + millis) delay(100)
+            if (wasPlaying == null) player.exo.pause()
+        }
+    }
+
+    private fun checkYear(known: Answer) {
+        val wanted = when (settings.yearCheck) {
+            YearCheck.OFF -> false
+            YearCheck.GUESSED -> known.guessed
+            YearCheck.ALL -> true
+        }
+        if (!wanted || known.artist.isEmpty()) return
+        answer = known.copy(checkingYear = true)
+        yearJob = viewModelScope.launch {
+            val old = known.year.toIntOrNull()
+            val verdict = withContext(Dispatchers.IO) { runCatching { Years.check(known.artist, known.title, old) }.getOrNull() }
+            answer = if (verdict == null) known else known.copy(
+                year = verdict.year.toString(),
+                yearNote = "Year changed from ${known.year.ifEmpty { "unknown" }} to ${verdict.year}, " +
+                    "going by ${verdict.sources.joinToString(" and ")}.",
+            )
+        }
     }
 
     /** Back from the player leads to where the song came from. */
@@ -153,8 +222,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 answer = known ?: Answer("", audio.videoTitle, "")
                 player.exo.setMediaItem(MediaItem.fromUri(audio.url))
+                pickStart = true
                 player.exo.prepare()
-                player.exo.play()
+                player.exo.playWhenReady = settings.autoPlay
+                answer?.let(::checkYear)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -166,6 +237,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun stop() {
         job?.cancel()
+        yearJob?.cancel()
+        clipJob?.cancel()
+        pickStart = false
         player.exo.stop()
         player.exo.clearMediaItems()
         wasPlaying = null
@@ -191,8 +265,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun spinStart() {
         wasPlaying = player.exo.playWhenReady
-        player.exo.volume = 0.4f // leave room for the scratching
-        scratch.start()
+        if (settings.scratch) {
+            player.exo.volume = settings.musicWhileScratching // leave room for the scratching
+            scratch.start(settings.scratchVolume, settings.scratchTone)
+        }
         player.exo.play()
     }
 
@@ -201,7 +277,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (wasPlaying == null) return
         speed = value
         // A resting finger reports exactly 1x and makes no sound.
-        scratch.move(if (value == 1f) 0f else value / MAX_SPEED)
+        scratch.move(if (value == 1f) 0f else value / settings.maxSpeed)
         if (value > 0) {
             rewindTo = null
             setPlayerSpeed(value)

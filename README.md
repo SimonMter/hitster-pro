@@ -9,6 +9,14 @@ on your timeline, then reveal the answer. Not affiliated with or endorsed by the
 - "Play a random song" for playing without cards.
 - QR codes containing a YouTube link work too, so you can print your own cards.
 
+## Settings
+
+Online year check (off, unlisted cards, all songs), clip length, random start, disc top speed and
+sensitivity, rewind, record speed, vibration, scratch sound, colours and disc design.
+
+The year check asks [MusicBrainz](https://musicbrainz.org) and the iTunes search for the earliest
+release and rejects years from before the artist's career. It sends them the artist and title.
+
 ## How it works
 
 Card numbers are matched to YouTube videos using the community lists in

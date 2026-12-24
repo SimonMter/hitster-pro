@@ -11,10 +11,16 @@ private const val DEAD_ZONE = 15f
  * negative rewinds, and a resting finger gives 1x. Continuous, and squared so that slow turns
  * allow fine control: a gentle 60 degrees per second is 1.13x.
  */
-fun spinSpeed(degreesPerSecond: Float): Float {
+fun spinSpeed(
+    degreesPerSecond: Float,
+    maxSpeed: Float = MAX_SPEED,
+    fullSpeedTurn: Float = FULL_SPEED_TURN,
+    rewind: Boolean = true,
+): Float {
+    if (degreesPerSecond < 0 && !rewind) return 1f
     if (abs(degreesPerSecond) < DEAD_ZONE) return 1f
-    val share = minOf(abs(degreesPerSecond) / FULL_SPEED_TURN, 1f)
-    val speed = 1f + (MAX_SPEED - 1f) * share * share
+    val share = minOf(abs(degreesPerSecond) / fullSpeedTurn, 1f)
+    val speed = 1f + (maxSpeed - 1f) * share * share
     return if (degreesPerSecond > 0) speed else -speed
 }
 

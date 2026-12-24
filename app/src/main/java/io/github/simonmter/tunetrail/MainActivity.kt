@@ -15,7 +15,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,16 +31,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
-
-internal val Ink = Color(0xFF0E2A2E)
-internal val Panel = Color(0xFF17414A)
-internal val Sand = Color(0xFFF4F1E8)
-internal val Amber = Color(0xFFFFB454)
 
 class MainActivity : ComponentActivity() {
     private val game by viewModels<GameViewModel>()
@@ -46,12 +45,19 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(TRANSPARENT), SystemBarStyle.dark(TRANSPARENT))
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
+            val look = game.settings
+            LaunchedEffect(look.keepScreenOn) {
+                if (look.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+            val accent = Color(look.accent.argb)
+            val ink = Color(look.backdrop.background)
+            val sand = Color(0xFFF4F1E8)
             MaterialTheme(
                 darkColorScheme(
-                    primary = Amber, onPrimary = Ink, background = Ink, onBackground = Sand,
-                    surface = Ink, onSurface = Sand, surfaceContainer = Panel,
+                    primary = accent, onPrimary = ink, background = ink, onBackground = sand,
+                    surface = ink, onSurface = sand, surfaceContainer = Color(look.backdrop.panel),
                 ),
             ) {
                 Surface(Modifier.fillMaxSize()) {
@@ -82,6 +88,7 @@ private fun App(game: GameViewModel) {
         Screen.HOME -> Home(game)
         Screen.SCAN -> Scan(game)
         Screen.PLAYER -> Player(game)
+        Screen.SETTINGS -> WithBack(game) { SettingsPage(game.settings, game::change) }
     }
 }
 
@@ -98,8 +105,14 @@ private fun BigButton(text: String, onClick: () -> Unit) =
     Button(onClick, Modifier.fillMaxWidth().height(64.dp)) { Text(text, fontSize = 20.sp) }
 
 @Composable
-private fun Home(game: GameViewModel) = Centered {
-    Text("Tunetrail", fontSize = 48.sp, fontWeight = FontWeight.Black, color = Amber)
+private fun Home(game: GameViewModel) = Column(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) { SettingsButton(game::openSettings) }
+    Centered(Modifier.weight(1f).fillMaxWidth()) { HomeContent(game) }
+}
+
+@Composable
+private fun ColumnScope.HomeContent(game: GameViewModel) {
+    Text("Tunetrail", fontSize = 48.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
     Text("Hear it. Place it on your timeline.", textAlign = TextAlign.Center)
     Spacer(Modifier.height(24.dp))
     BigButton("Scan a card", game::scan)
@@ -166,17 +179,18 @@ private fun Player(game: GameViewModel) = WithBack(game, bottom = { BottomRow(ga
         else -> {
             // The answer stays hidden until asked for.
             Column(
-                Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(24.dp)).background(Panel).padding(16.dp),
+                Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
                 Arrangement.Center,
                 Alignment.CenterHorizontally,
             ) {
                 val answer = game.answer
                 if (game.revealed && answer != null) {
-                    if (answer.year.isNotEmpty()) Text(answer.year, fontSize = 44.sp, fontWeight = FontWeight.Black, color = Amber)
+                    if (answer.checkingYear) Text("checking year…", fontSize = 12.sp)
+                    if (answer.year.isNotEmpty()) Text(answer.year, fontSize = 44.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
                     Text(answer.title, fontSize = 20.sp, textAlign = TextAlign.Center, maxLines = 3)
                     if (answer.artist.isNotEmpty()) Text(answer.artist, textAlign = TextAlign.Center)
                 } else {
-                    Text("?", fontSize = 72.sp, fontWeight = FontWeight.Black, color = Amber)
+                    Text("?", fontSize = 72.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
                     TextButton({ game.revealed = true }) { Text("Reveal") }
                 }
             }
@@ -184,7 +198,8 @@ private fun Player(game: GameViewModel) = WithBack(game, bottom = { BottomRow(ga
             Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
                 Disc(
                     game.playing, game.speed, game::toggle, game::spinStart, game::spin, game::spinEnd,
-                    accent = Amber, ink = Ink,
+                    accent = MaterialTheme.colorScheme.primary, ink = MaterialTheme.colorScheme.background,
+                    settings = game.settings,
                     modifier = Modifier.aspectRatio(1f),
                 )
             }
@@ -199,9 +214,29 @@ private fun Player(game: GameViewModel) = WithBack(game, bottom = { BottomRow(ga
     }
 }
 
+/** Three sliders, drawn so that it matches the app's line style. */
+@Composable
+private fun SettingsButton(onClick: () -> Unit) {
+    val colour = MaterialTheme.colorScheme.primary
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick).semantics { contentDescription = "Settings" },
+        Alignment.Center,
+    ) {
+        Canvas(Modifier.size(26.dp)) {
+            val line = 3.dp.toPx()
+            listOf(0.18f to 0.65f, 0.5f to 0.3f, 0.82f to 0.75f).forEach { (y, knob) ->
+                drawLine(colour, Offset(0f, size.height * y), Offset(size.width, size.height * y), line, StrokeCap.Round)
+                drawCircle(colour, line * 1.5f, Offset(size.width * knob, size.height * y))
+            }
+        }
+    }
+}
+
 /** Drawn, because the font's arrow glyph is much smaller than the lettering next to it. */
 @Composable
-private fun BackArrow() = Canvas(Modifier.size(22.dp, 18.dp)) {
+private fun BackArrow() {
+    val colour = MaterialTheme.colorScheme.primary
+    Canvas(Modifier.size(22.dp, 18.dp)) {
     val line = 3.dp.toPx()
     val mid = size.height / 2
     val head = Path().apply {
@@ -209,8 +244,9 @@ private fun BackArrow() = Canvas(Modifier.size(22.dp, 18.dp)) {
         lineTo(line / 2, mid)
         lineTo(mid, size.height - line / 2)
     }
-    drawPath(head, Amber, style = Stroke(line, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    drawLine(Amber, Offset(line / 2, mid), Offset(size.width - line / 2, mid), line, StrokeCap.Round)
+    drawPath(head, colour, style = Stroke(line, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawLine(colour, Offset(line / 2, mid), Offset(size.width - line / 2, mid), line, StrokeCap.Round)
+    }
 }
 
 /** Bottom corners: details on the left, on to the next song on the right. */
