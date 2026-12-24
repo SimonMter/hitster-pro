@@ -26,6 +26,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val lists = SongLists(File(app.filesDir, "lists").apply { mkdirs() })
     private val fallback = Fallback(File(app.filesDir, "lists"))
     val player = TurboPlayer(app)
+    private val scratch = ScratchSound()
 
     var screen by mutableStateOf(Screen.HOME)
         private set
@@ -154,6 +155,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         player.exo.clearMediaItems()
         wasPlaying = null
         rewindTo = null
+        endScratch()
         changeSpeed(1f)
         loading = false
         error = null
@@ -173,6 +175,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun spinStart() {
         wasPlaying = player.exo.playWhenReady
+        player.exo.volume = 0.4f // leave room for the scratching
+        scratch.start()
         player.exo.play()
     }
 
@@ -180,6 +184,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun spin(value: Float, seconds: Float) {
         if (wasPlaying == null) return
         speed = value
+        // A resting finger reports exactly 1x and makes no sound.
+        scratch.move(if (value == 1f) 0f else value / MAX_SPEED)
         if (value > 0) {
             rewindTo = null
             setPlayerSpeed(value)
@@ -197,8 +203,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val resume = wasPlaying ?: return
         wasPlaying = null
         rewindTo = null
+        endScratch()
         changeSpeed(1f)
         player.exo.playWhenReady = resume
+    }
+
+    private fun endScratch() {
+        scratch.stop()
+        player.exo.volume = 1f
     }
 
     private fun changeSpeed(value: Float) {
@@ -214,5 +226,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun pause() = player.exo.pause()
 
-    override fun onCleared() = player.exo.release()
+    override fun onCleared() {
+        scratch.stop()
+        player.exo.release()
+    }
 }

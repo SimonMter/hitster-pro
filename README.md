@@ -5,7 +5,7 @@ on your timeline, then reveal the answer. Not affiliated with or endorsed by the
 
 - Scans the QR code on a card and plays the matching song, without Spotify and without ads.
 - A spinning record: tap it to play or pause, turn it with your finger to fast forward (clockwise)
-  or rewind (counterclockwise), at any speed up to 20×.
+  or rewind (counterclockwise), at any speed up to 20×, with a synthesised scratch sound.
 - "Play a random song" for playing without cards.
 - QR codes containing a YouTube link work too, so you can print your own cards.
 
