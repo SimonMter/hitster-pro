@@ -6,7 +6,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,7 +55,7 @@ class PlaybackTest {
             }
             val deadline = System.currentTimeMillis() + 30_000
             while (main { player.exo.playbackState } != Player.STATE_READY) {
-                assertNull(main { player.exo.playerError })
+                main { player.exo.playerError }?.let { throw AssertionError("playback failed: ${it.cause}", it) }
                 assertTrue("never became ready", System.currentTimeMillis() < deadline)
                 Thread.sleep(100)
             }
@@ -67,7 +66,7 @@ class PlaybackTest {
                 val measured = rate(player, 3000)
                 val buffered = main { player.exo.bufferedPosition }
                 Log.i("TunetrailTest", "requested=$speed measured=$measured bufferedMs=$buffered durationMs=${main { player.exo.duration }}")
-                assertNull(main { player.exo.playerError })
+                main { player.exo.playerError }?.let { throw AssertionError("playback failed: ${it.cause}", it) }
                 assertTrue("at $speed x measured $measured", measured > speed * 0.8 && measured < speed * 1.2)
             }
         } finally {
@@ -76,6 +75,31 @@ class PlaybackTest {
     }
 
     @Test fun localFileReaches20x() = measure(Uri.fromFile(tone(600)).toString())
+
+    /** Spinning changes speed many times in quick succession; the last value must win. */
+    @Test fun survivesRapidSpeedChanges() {
+        val player = main { TurboPlayer(context) }
+        try {
+            main {
+                player.exo.setMediaItem(MediaItem.fromUri(Uri.fromFile(tone(600))))
+                player.exo.prepare()
+                player.exo.play()
+            }
+            Thread.sleep(2000)
+            for (last in listOf(1f, 8f, 20f, 1f)) {
+                for (speed in listOf(2f, 8f, 12f, 20f, 8f, 16f, 8f, last)) {
+                    main { player.speed = speed }
+                    Thread.sleep(150)
+                }
+                Thread.sleep(1500)
+                val measured = rate(player, 3000)
+                Log.i("TunetrailTest", "after rapid changes requested=$last measured=$measured")
+                assertTrue("at $last x measured $measured", measured > last * 0.8 && measured < last * 1.2)
+            }
+        } finally {
+            main { player.exo.release() }
+        }
+    }
 
     @Test fun unlistedCardIsFoundBySearch() {
         val (track, url) = Fallback(context.cacheDir).find(Scan.Card("de-aaaa0075", 1))

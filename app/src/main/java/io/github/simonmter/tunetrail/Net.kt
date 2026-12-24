@@ -47,6 +47,29 @@ object AudioResolver {
 
     fun resolve(videoUrl: String): Audio {
         init
+        repeat(5) {
+            val audio = extract(videoUrl)
+            if (servesWholeFile(audio.url)) return audio
+        }
+        throw IOException("YouTube refused the audio stream. Please try again.")
+    }
+
+    /**
+     * YouTube sometimes hands out an address that serves the first megabyte and then answers 403.
+     * Asking for one byte past that point tells such an address apart before playback starts.
+     */
+    private fun servesWholeFile(url: String): Boolean {
+        val size = Regex("""[?&]clen=(\d+)""").find(url)?.groupValues?.get(1)?.toLong()
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 15_000
+        c.readTimeout = 20_000
+        c.setRequestProperty("User-Agent", USER_AGENT)
+        val byte = if (size != null) size - 1 else 1_500_000
+        c.setRequestProperty("Range", "bytes=$byte-$byte")
+        return c.responseCode != 403
+    }
+
+    private fun extract(videoUrl: String): Audio {
         val info = StreamInfo.getInfo(ServiceList.YouTube, videoUrl)
         fun Stream.direct() = isUrl && deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
         // Prefer a plain audio stream of about 128 kbit/s; fall back to audio+video.
