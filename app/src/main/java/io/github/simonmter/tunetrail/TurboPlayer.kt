@@ -10,6 +10,7 @@ import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
@@ -61,8 +62,17 @@ class TurboPlayer(context: Context) {
     )
         .setMediaSourceFactory(
             DefaultMediaSourceFactory(
-                DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory().setUserAgent(USER_AGENT)),
+                DefaultDataSource.Factory(context) {
+                    ChunkedDataSource(DefaultHttpDataSource.Factory().setUserAgent(USER_AGENT).createDataSource())
+                },
             ),
+        )
+        // Fetch the whole song up front: at 20x, the default 50 s of buffer lasts only 2.5 s.
+        .setLoadControl(
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(600_000, 600_000, 1_000, 2_000)
+                .setTargetBufferBytes(32 * 1024 * 1024)
+                .build(),
         )
         .build()
         .apply {

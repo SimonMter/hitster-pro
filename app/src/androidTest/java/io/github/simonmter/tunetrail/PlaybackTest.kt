@@ -65,7 +65,8 @@ class PlaybackTest {
                 main { player.speed = speed }
                 Thread.sleep(1500)
                 val measured = rate(player, 3000)
-                Log.i("TunetrailTest", "requested=$speed measured=$measured")
+                val buffered = main { player.exo.bufferedPosition }
+                Log.i("TunetrailTest", "requested=$speed measured=$measured bufferedMs=$buffered durationMs=${main { player.exo.duration }}")
                 assertNull(main { player.exo.playerError })
                 assertTrue("at $speed x measured $measured", measured > speed * 0.8 && measured < speed * 1.2)
             }
