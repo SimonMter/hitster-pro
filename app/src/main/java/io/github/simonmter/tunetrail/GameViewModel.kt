@@ -46,6 +46,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     var set by mutableStateOf(sets.first())
 
     private var job: Job? = null
+    private var beforeSpin: Pair<Float, Boolean>? = null // speed and whether it was playing
     private var last: (() -> Unit)? = null
 
     init {
@@ -142,6 +143,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         job?.cancel()
         player.exo.stop()
         player.exo.clearMediaItems()
+        beforeSpin = null
         changeSpeed(1f)
         loading = false
         error = null
@@ -155,6 +157,22 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun nextSpeed() = changeSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.size])
+
+    fun spinStart() {
+        beforeSpin = speed to player.exo.playWhenReady
+        player.exo.play()
+    }
+
+    fun spin(value: Float) {
+        if (beforeSpin != null && value != speed) changeSpeed(value)
+    }
+
+    fun spinEnd() {
+        val (oldSpeed, wasPlaying) = beforeSpin ?: return
+        beforeSpin = null
+        changeSpeed(oldSpeed)
+        player.exo.playWhenReady = wasPlaying
+    }
 
     fun toggle() {
         val exo = player.exo

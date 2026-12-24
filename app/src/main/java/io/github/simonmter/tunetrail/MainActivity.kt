@@ -15,7 +15,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -146,7 +145,7 @@ private fun Player(game: GameViewModel) = Centered {
             }
             // The answer stays hidden until asked for.
             Column(
-                Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(24.dp)).background(Panel).padding(16.dp),
+                Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(24.dp)).background(Panel).padding(16.dp),
                 Arrangement.Center,
                 Alignment.CenterHorizontally,
             ) {
@@ -160,9 +159,13 @@ private fun Player(game: GameViewModel) = Centered {
                     TextButton({ game.revealed = true }) { Text("Reveal") }
                 }
             }
-            Button(game::toggle, Modifier.size(128.dp), shape = CircleShape) {
-                Text(if (game.playing) "Pause" else "Play", fontSize = 20.sp)
-            }
+            // Takes whatever height is left, so small screens get a smaller disc.
+            Disc(
+                game.playing, game.speed, game::toggle, game::spinStart, game::spin, game::spinEnd,
+                accent = Amber, ink = Ink,
+                modifier = Modifier.weight(1f, fill = false).aspectRatio(1f),
+            )
+            Text("Spin the disc to fast forward", fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(game::restart) { Text("Restart") }
                 OutlinedButton({ game.skip() }) { Text("+10 s") }
