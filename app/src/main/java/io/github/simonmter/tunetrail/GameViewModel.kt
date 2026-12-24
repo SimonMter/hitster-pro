@@ -42,10 +42,23 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     var answer by mutableStateOf<Answer?>(null)
         private set
     var revealed by mutableStateOf(false)
+    var infoOpen by mutableStateOf(false)
 
     var sets by mutableStateOf(listOf(SongSet("hitster-de.csv", "Hitster Deutschland")))
         private set
     var set by mutableStateOf(sets.first())
+
+    /** What the "i" button has to say, if anything. */
+    val message: String?
+        get() = when {
+            loading -> null
+            error != null -> error
+            // Available before the reveal too, so nobody trusts a guessed song by mistake.
+            answer?.guessed == true ->
+                "This song is not from the song list. It was found by searching, so the song or year " +
+                    "might be wrong. The year printed on your card counts."
+            else -> null
+        }
 
     private var job: Job? = null
     private var wasPlaying: Boolean? = null // set while the disc is being spun
@@ -163,6 +176,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         error = null
         answer = null
         revealed = false
+        infoOpen = false
     }
 
     fun toggle() {

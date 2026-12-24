@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,7 +22,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -29,10 +35,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
-private val Ink = Color(0xFF0E2A2E)
-private val Panel = Color(0xFF17414A)
-private val Sand = Color(0xFFF4F1E8)
-private val Amber = Color(0xFFFFB454)
+internal val Ink = Color(0xFF0E2A2E)
+internal val Panel = Color(0xFF17414A)
+internal val Sand = Color(0xFFF4F1E8)
+internal val Amber = Color(0xFFFFB454)
 
 class MainActivity : ComponentActivity() {
     private val game by viewModels<GameViewModel>()
@@ -50,6 +56,13 @@ class MainActivity : ComponentActivity() {
             ) {
                 Surface(Modifier.fillMaxSize()) {
                     Box(Modifier.safeDrawingPadding().padding(horizontal = 12.dp, vertical = 8.dp)) { App(game) }
+                    // Outside the padding, so that the dimming covers the whole screen.
+                    InfoCard(
+                        game.infoOpen,
+                        title = if (game.error != null) "Something went wrong" else "Might be wrong",
+                        message = game.message.orEmpty(),
+                        onClose = { game.infoOpen = false },
+                    )
                 }
             }
         }
@@ -64,6 +77,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun App(game: GameViewModel) {
     BackHandler(game.screen != Screen.HOME) { game.back() }
+    BackHandler(game.infoOpen) { game.infoOpen = false } // the later handler wins
     when (game.screen) {
         Screen.HOME -> Home(game)
         Screen.SCAN -> Scan(game)
@@ -110,7 +124,11 @@ private fun WithBack(
     bottom: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
-    TextButton(game::back) { Text("← Back", fontSize = 20.sp) }
+    TextButton(game::back) {
+        BackArrow()
+        Spacer(Modifier.width(10.dp))
+        Text("Back", fontSize = 20.sp)
+    }
     Centered(Modifier.weight(1f).fillMaxWidth(), content)
     bottom()
 }
@@ -181,23 +199,26 @@ private fun Player(game: GameViewModel) = WithBack(game, bottom = { BottomRow(ga
     }
 }
 
+/** Drawn, because the font's arrow glyph is much smaller than the lettering next to it. */
 @Composable
-private fun BottomRow(game: GameViewModel) {
-    // Bottom corners: details on the left, the next random song on the right.
-    Box(Modifier.fillMaxWidth().height(56.dp)) {
-        val error = game.error
-        val message = when {
-            game.loading -> null
-            error != null -> error
-            // Available before the reveal too, so nobody trusts a guessed song by mistake.
-            game.answer?.guessed == true ->
-                "Not from the song list. Found by searching, so the song or year might be wrong. " +
-                    "The year printed on your card counts."
-            else -> null
-        }
-        if (message != null) InfoButton(message, MaterialTheme.colorScheme.error, Modifier.align(Alignment.CenterStart))
-        if (!game.scanned) {
-            Button(game::random, Modifier.align(Alignment.CenterEnd).height(48.dp)) { Text("Next song", fontSize = 18.sp) }
-        }
+private fun BackArrow() = Canvas(Modifier.size(22.dp, 18.dp)) {
+    val line = 3.dp.toPx()
+    val mid = size.height / 2
+    val head = Path().apply {
+        moveTo(mid, line / 2)
+        lineTo(line / 2, mid)
+        lineTo(mid, size.height - line / 2)
     }
+    drawPath(head, Amber, style = Stroke(line, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawLine(Amber, Offset(line / 2, mid), Offset(size.width - line / 2, mid), line, StrokeCap.Round)
+}
+
+/** Bottom corners: details on the left, on to the next song on the right. */
+@Composable
+private fun BottomRow(game: GameViewModel) = Box(Modifier.fillMaxWidth().height(56.dp)) {
+    if (game.message != null) InfoButton({ game.infoOpen = true }, Modifier.align(Alignment.CenterStart))
+    Button(
+        if (game.scanned) game::scan else game::random,
+        Modifier.align(Alignment.CenterEnd).height(48.dp),
+    ) { Text(if (game.scanned) "Scan next card" else "Next song", fontSize = 18.sp) }
 }
