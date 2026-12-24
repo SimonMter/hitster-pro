@@ -30,9 +30,12 @@ private val hints = mapOf(DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeForma
 private fun decode(image: ImageProxy): String? {
     val plane = image.planes[0]
     val bytes = ByteArray(plane.buffer.remaining()).also { plane.buffer.get(it) }
-    val source = PlanarYUVLuminanceSource(
-        bytes, plane.rowStride, image.height, 0, 0, image.width, image.height, false,
-    )
+    return decodeQr(bytes, plane.rowStride, image.width, image.height)
+}
+
+/** Reads a QR code from a brightness plane whose rows are [rowStride] bytes apart. */
+internal fun decodeQr(luminance: ByteArray, rowStride: Int, width: Int, height: Int): String? {
+    val source = PlanarYUVLuminanceSource(luminance, rowStride, height, 0, 0, width, height, false)
     // Also try inverted, for light codes on dark cards.
     for (candidate in listOf(source, source.invert())) {
         try {
