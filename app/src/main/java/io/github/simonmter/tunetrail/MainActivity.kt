@@ -136,6 +136,14 @@ private fun Player(game: GameViewModel) = Centered {
             BigButton("Try again", game::retry)
         }
         else -> {
+            // Shown before the reveal too, so nobody trusts a guessed song by mistake.
+            if (game.answer?.guessed == true) {
+                Text(
+                    "⚠ Not from the song list. Found by searching, so the song or year might be wrong. The year printed on your card counts.",
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                )
+            }
             // The answer stays hidden until asked for.
             Column(
                 Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(24.dp)).background(Panel).padding(16.dp),

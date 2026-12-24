@@ -19,10 +19,12 @@ import java.io.IOException
 
 enum class Screen { HOME, SCAN, PLAYER }
 
-data class Answer(val artist: String, val title: String, val year: String)
+/** [guessed] marks a song that did not come from a song list and may be wrong. */
+data class Answer(val artist: String, val title: String, val year: String, val guessed: Boolean = false)
 
 class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val lists = SongLists(File(app.filesDir, "lists").apply { mkdirs() })
+    private val fallback = Fallback(File(app.filesDir, "lists"))
     val player = TurboPlayer(app)
 
     var screen by mutableStateOf(Screen.HOME)
@@ -77,19 +79,26 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun onScanned(scan: Scan) = load {
         when (scan) {
             is Scan.Video -> scan.url to null
-            is Scan.Card -> {
-                // Name the set in every failure, so a missing list can be identified.
-                val card = "Card set \u201C${scan.set}\u201D, card ${scan.number}"
-                val songs = try {
-                    lists.songs("hitster-${scan.set}.csv")
-                } catch (e: IOException) {
-                    throw IOException("${e.message}\n\n$card", e)
-                }
-                val song = songs.firstOrNull { it.number == scan.number }
-                    ?: error("This card is not in the song list\n\n$card")
-                song.url to Answer(song.artist, song.title, song.year)
-            }
+            is Scan.Card -> fromList(scan) ?: guess(scan)
         }
+    }
+
+    private fun fromList(card: Scan.Card): Pair<String, Answer>? {
+        val songs = try {
+            lists.songs("hitster-${card.set}.csv")
+        } catch (e: IOException) {
+            return null
+        }
+        val song = songs.firstOrNull { it.number == card.number } ?: return null
+        return song.url to Answer(song.artist, song.title, song.year)
+    }
+
+    private fun guess(card: Scan.Card): Pair<String, Answer> = try {
+        val (track, url) = fallback.find(card)
+        url to Answer(track.artist, track.title, track.year, guessed = true)
+    } catch (e: Exception) {
+        // Name the set in every failure, so a missing one can be identified.
+        throw IOException("${e.message}\n\nCard set \u201C${card.set}\u201D, card ${card.number}", e)
     }
 
     /** Plays a random song of the chosen set, for playing without printed cards. */

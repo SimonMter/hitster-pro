@@ -77,6 +77,13 @@ class PlaybackTest {
 
     @Test fun localFileReaches20x() = measure(Uri.fromFile(tone(600)).toString())
 
+    @Test fun unlistedCardIsFoundBySearch() {
+        val (track, url) = Fallback(context.cacheDir).find(Scan.Card("de-aaaa0075", 1))
+        Log.i("TunetrailTest", "guessed $track -> $url")
+        assertTrue(track.title.isNotEmpty() && track.artist.isNotEmpty())
+        measure(AudioResolver.resolve(url).url)
+    }
+
     @Test fun cardStreamResolvesAndPlays() {
         val lists = SongLists(context.cacheDir)
         val song = lists.songs("hitster-de.csv").first { it.number == 2 }

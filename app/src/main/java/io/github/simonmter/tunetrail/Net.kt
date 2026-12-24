@@ -43,7 +43,7 @@ data class Audio(val url: String, val videoTitle: String)
 
 /** Resolves a video link to a direct audio stream (no ads are part of it). Blocking. */
 object AudioResolver {
-    private val init by lazy { NewPipe.init(HttpDownloader) }
+    val init by lazy { NewPipe.init(HttpDownloader) }
 
     fun resolve(videoUrl: String): Audio {
         init

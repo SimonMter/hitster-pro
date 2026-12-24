@@ -12,7 +12,9 @@ on your timeline, then reveal the answer. Not affiliated with or endorsed by the
 
 Card numbers are matched to YouTube videos using the community lists in
 [songseeker-hitster-playlists](https://github.com/andygruber/songseeker-hitster-playlists) (MIT),
-downloaded at runtime. Audio is resolved with
+downloaded at runtime. For cards those lists don't cover, the app takes the card's Spotify track ID
+from the official card database, reads title and artist from Spotify's public embed page, and
+searches YouTube. Such songs are marked on screen as possibly wrong. Audio is resolved with
 [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) and played with Media3.
 
 ## Build
