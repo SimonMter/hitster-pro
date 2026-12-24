@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 enum class Screen { HOME, SCAN, PLAYER }
 
@@ -77,8 +78,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         when (scan) {
             is Scan.Video -> scan.url to null
             is Scan.Card -> {
-                val song = lists.songs("hitster-${scan.set}.csv").firstOrNull { it.number == scan.number }
-                    ?: error("Card ${scan.number} is not in the song list")
+                // Name the set in every failure, so a missing list can be identified.
+                val card = "Card set \u201C${scan.set}\u201D, card ${scan.number}"
+                val songs = try {
+                    lists.songs("hitster-${scan.set}.csv")
+                } catch (e: IOException) {
+                    throw IOException("${e.message}\n\n$card", e)
+                }
+                val song = songs.firstOrNull { it.number == scan.number }
+                    ?: error("This card is not in the song list\n\n$card")
                 song.url to Answer(song.artist, song.title, song.year)
             }
         }
