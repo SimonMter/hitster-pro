@@ -40,8 +40,6 @@ fun SettingsPage(s: Settings, change: (Settings) -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp),
         Arrangement.spacedBy(16.dp),
     ) {
-        Text("Settings", fontSize = 32.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
-
         Section("Release years") {
             Chips("Check years online", YearCheck.entries, s.yearCheck, { it.label }) { change(s.copy(yearCheck = it)) }
             Hint("Compares with MusicBrainz and iTunes to catch reissue dates. It can still be wrong: the year on your card counts.")
@@ -66,35 +64,16 @@ fun SettingsPage(s: Settings, change: (Settings) -> Unit) {
             Slide("Scratch tone", s.scratchTone, 0.5f..2f, 0.1f, percent) { change(s.copy(scratchTone = it)) }
             Slide("Music while scratching", s.musicWhileScratching, 0f..1f, 0.1f, percent) { change(s.copy(musicWhileScratching = it)) }
         }
-        Section("Look") {
-            Label("Colour")
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Accent.entries.forEach { accent ->
-                    Box(
-                        Modifier
-                            .size(40.dp)
-                            .border(2.dp, if (accent == s.accent) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
-                            .padding(5.dp)
-                            .clip(CircleShape)
-                            .background(Color(accent.argb))
-                            .selectable(accent == s.accent) { change(s.copy(accent = accent)) }
-                            .semantics { contentDescription = accent.label },
-                    )
-                }
-            }
-            Chips("Background", Backdrop.entries, s.backdrop, { it.label }) { change(s.copy(backdrop = it)) }
-            Chips("Disc design", DiscStyle.entries, s.discStyle, { it.label }) { change(s.copy(discStyle = it)) }
-            Slide("Dots on the disc", s.dots.toFloat(), 0f..8f, 1f, { "${it.roundToInt()}" }) { change(s.copy(dots = it.roundToInt())) }
-            Toggle("Play / Pause text on the disc", s.discLabel) { change(s.copy(discLabel = it)) }
+        Section("Screen") {
             Toggle("Keep the screen on", s.keepScreenOn) { change(s.copy(keepScreenOn = it)) }
         }
-        Chip("Reset everything", false, Modifier.fillMaxWidth()) { change(Settings()) }
+        Chip("Reset everything", false, Modifier.fillMaxWidth()) { change(Settings(look = s.look)) }
         Spacer(Modifier.height(8.dp))
     }
 }
 
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) = Column(
+internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit) = Column(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
     Arrangement.spacedBy(12.dp),
 ) {
@@ -125,7 +104,7 @@ private fun Toggle(label: String, on: Boolean, change: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Box(
         modifier.clip(CircleShape).background(if (selected) colors.primary else colors.background)
@@ -138,7 +117,7 @@ private fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier,
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> Chips(label: String, options: List<T>, chosen: T, name: (T) -> String, choose: (T) -> Unit) {
+internal fun <T> Chips(label: String, options: List<T>, chosen: T, name: (T) -> String, choose: (T) -> Unit) {
     Label(label)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { Chip(name(it), it == chosen) { choose(it) } }
@@ -146,7 +125,7 @@ private fun <T> Chips(label: String, options: List<T>, chosen: T, name: (T) -> S
 }
 
 @Composable
-private fun Slide(
+internal fun Slide(
     label: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,

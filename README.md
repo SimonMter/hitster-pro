@@ -18,6 +18,11 @@ sensitivity, rewind, record speed, vibration, scratch sound, colours and disc de
 The year check asks [MusicBrainz](https://musicbrainz.org) and the iTunes search for the earliest
 release and rejects years from before the artist's career. It sends them the artist and title.
 
+## Customize
+
+The second tab of the settings screen: ready-made themes, a random look, three save slots, any
+colour, wallpapers, record designs, materials, middle shapes, markers, edges and answer card styles.
+
 ## How it works
 
 Card numbers are matched to YouTube videos using the community lists in

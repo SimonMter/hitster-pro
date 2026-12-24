@@ -3,7 +3,6 @@ package io.github.simonmter.tunetrail
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -25,7 +24,7 @@ class DiscTest {
     private fun show() = rule.setContent {
         Disc(
             playing = false, speed = 1f, onTap = { taps++ }, onSpinStart = {}, onSpin = { speed, _ -> speeds += speed },
-            onSpinEnd = { ends++ }, accent = Color.Yellow, ink = Color.Black, modifier = Modifier.size(300.dp),
+            onSpinEnd = { ends++ }, modifier = Modifier.size(300.dp),
         )
     }
 

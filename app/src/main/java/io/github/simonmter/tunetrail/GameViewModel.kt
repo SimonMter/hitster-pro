@@ -38,7 +38,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val fallback = Fallback(File(app.filesDir, "lists"))
     val player = TurboPlayer(app)
     private val scratch = ScratchSound()
-    private val store = SettingsStore(app)
+    val store = SettingsStore(app)
     var settings by mutableStateOf(store.load())
         private set
     private var yearJob: Job? = null
@@ -60,6 +60,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var revealed by mutableStateOf(false)
     var infoOpen by mutableStateOf(false)
+    /** Which tab of the settings screen is showing. */
+    var customizing by mutableStateOf(false)
 
     var sets by mutableStateOf(listOf(SongSet("hitster-de.csv", "Hitster Deutschland")))
         private set

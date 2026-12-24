@@ -1,7 +1,11 @@
 package io.github.simonmter.tunetrail
 
 import android.util.Log
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -20,12 +24,37 @@ class SettingsTest {
         rule.onNodeWithContentDescription("Settings").performClick()
         rule.onNodeWithText("All songs").performClick()
         rule.onNodeWithText("Start at a random spot").performScrollTo().performClick()
-        rule.onNodeWithText("Midnight").performScrollTo().performClick()
         rule.waitForIdle()
-        assertEquals(Settings(yearCheck = YearCheck.ALL, randomStart = true, backdrop = Backdrop.MIDNIGHT), store.load())
+        assertEquals(Settings(yearCheck = YearCheck.ALL, randomStart = true), store.load().copy(look = Look())) // the look has its own test
         rule.onNodeWithText("Reset everything").performScrollTo().performClick()
         rule.waitForIdle()
-        assertEquals(Settings(), store.load())
+        assertEquals(Settings(), store.load().copy(look = Look()))
+    }
+
+    /**
+     * The preview disc never stops turning, so this test moves the clock itself, and clicks
+     * without scrolling, which would wait for the screen to come to rest.
+     */
+    private fun tap(node: SemanticsNodeInteraction) {
+        node.performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.advanceTimeBy(600)
+    }
+
+    @Test fun looksCanBeChosenSavedAndRestored() {
+        rule.onNodeWithContentDescription("Settings").performClick()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        tap(rule.onNodeWithText("Customize"))
+        tap(rule.onNodeWithText("Candy"))
+        val candy = Look.THEMES.first { it.first == "Candy" }.second
+        assertEquals(candy, store.load().look)
+        tap(rule.onAllNodesWithText("Save")[0])
+        tap(rule.onNodeWithText("Back to the original look"))
+        assertEquals(Look(), store.load().look)
+        assertEquals(candy, store.savedLook(1))
+        tap(rule.onAllNodesWithText("Use")[0])
+        assertEquals(candy, store.load().look)
+        tap(rule.onNodeWithText("Back to the original look"))
     }
 
     /** Talks to the real services, so it only reports what they say. */

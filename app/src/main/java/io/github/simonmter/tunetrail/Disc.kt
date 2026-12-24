@@ -1,5 +1,10 @@
 package io.github.simonmter.tunetrail
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -10,10 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.pointer.pointerInput
@@ -42,13 +44,11 @@ fun Disc(
     onSpinStart: () -> Unit,
     onSpin: (speed: Float, seconds: Float) -> Unit,
     onSpinEnd: () -> Unit,
-    accent: Color,
-    ink: Color,
     modifier: Modifier = Modifier,
     settings: Settings = Settings(),
+    small: Boolean = false, // the preview in the editor
 ) {
-    val vinyl = lerp(ink, Color.Black, 0.5f)
-    val groove = lerp(ink, Color.White, 0.08f)
+    val look = settings.look
     val idle = settings.rpm * 6f // degrees per second
     val options by rememberUpdatedState(settings)
     val haptic = LocalHapticFeedback.current
@@ -146,26 +146,27 @@ fun Disc(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.matchParentSize().graphicsLayer { rotationZ = angle }) {
-            val r = size.minDimension / 2
-            drawCircle(vinyl, r)
-            drawCircle(accent, r * 0.99f, style = Stroke(r * 0.02f))
-            when (settings.discStyle) {
-                DiscStyle.GROOVES -> for (i in 0..5) drawCircle(groove, r * (0.5f + i * 0.08f), style = Stroke(r * 0.012f))
-                DiscStyle.RAYS -> for (i in 0 until 24) rotate(i * 15f) {
-                    drawLine(groove, center + Offset(0f, -r * 0.45f), center + Offset(0f, -r * 0.93f), r * 0.03f)
-                }
-                DiscStyle.PLAIN -> Unit
+        // The halo breathes while music plays.
+        if (look.glow > 0f) {
+            val pulse = if (playing) {
+                rememberInfiniteTransition(label = "glow").animateFloat(0.6f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse").value
+            } else {
+                0.6f
             }
-            drawCircle(accent, r * 0.38f)
-            // A trail of growing dots (as in the app icon) makes the turning visible.
-            for (i in 0 until settings.dots) {
-                val step = if (settings.dots > 1) i / (settings.dots - 1f) else 1f
-                rotate(i * 24f) { drawCircle(accent, r * (0.03f + 0.03f * step), center + Offset(0f, -r * (0.55f + 0.26f * step))) }
-            }
+            Canvas(Modifier.matchParentSize()) { drawGlow(look, look.glow * pulse) }
         }
-        if (settings.discLabel) {
-            Text(if (playing) "Pause" else "Play", color = ink, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Canvas(Modifier.matchParentSize().graphicsLayer { rotationZ = angle }) { drawRecord(look) }
+        val words = if (playing) "Pause" else "Play"
+        if (look.centreText != Centre.NOTHING) {
+            val symbol = look.centreText == Centre.SYMBOL
+            // A ring is hollow, so its lettering sits on the record itself.
+            val on = if (look.centre == Shape.RING) Color(look.accent) else readableOn(Color(look.accent))
+            Text(
+                if (!symbol) words else if (playing) "❚❚" else "▶",
+                color = on,
+                fontSize = if (small) 13.sp else if (symbol) 34.sp else 28.sp,
+                fontWeight = FontWeight.Bold,
+            )
         }
     }
 }

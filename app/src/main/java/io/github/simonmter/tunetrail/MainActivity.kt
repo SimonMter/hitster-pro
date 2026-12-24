@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,16 +53,25 @@ class MainActivity : ComponentActivity() {
                 if (look.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
-            val accent = Color(look.accent.argb)
-            val ink = Color(look.backdrop.background)
-            val sand = Color(0xFFF4F1E8)
+            val style = look.look
+            val accent = Color(style.accent)
+            val ink = Color(style.background)
+            val text = readableOn(ink)
+            // Status bar icons have to stand out from light backgrounds too.
+            LaunchedEffect(text) {
+                val bars = if (text.luminance() > 0.5f) SystemBarStyle.dark(TRANSPARENT) else SystemBarStyle.light(TRANSPARENT, TRANSPARENT)
+                enableEdgeToEdge(bars, bars)
+            }
+            val panel = lerp(ink, text, 0.1f)
             MaterialTheme(
                 darkColorScheme(
-                    primary = accent, onPrimary = ink, background = ink, onBackground = sand,
-                    surface = ink, onSurface = sand, surfaceContainer = Color(look.backdrop.panel),
+                    primary = accent, onPrimary = readableOn(accent), background = ink, onBackground = text,
+                    surface = ink, onSurface = text, onSurfaceVariant = text, surfaceContainer = panel,
+                    secondaryContainer = panel, onSecondaryContainer = text, outline = text.copy(alpha = 0.4f),
                 ),
             ) {
                 Surface(Modifier.fillMaxSize()) {
+                    Canvas(Modifier.fillMaxSize()) { drawBackdrop(game.settings.look) }
                     Box(Modifier.safeDrawingPadding().padding(horizontal = 12.dp, vertical = 8.dp)) { App(game) }
                     // Outside the padding, so that the dimming covers the whole screen.
                     InfoCard(
@@ -88,7 +99,17 @@ private fun App(game: GameViewModel) {
         Screen.HOME -> Home(game)
         Screen.SCAN -> Scan(game)
         Screen.PLAYER -> Player(game)
-        Screen.SETTINGS -> WithBack(game) { SettingsPage(game.settings, game::change) }
+        Screen.SETTINGS -> WithBack(game) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
+                Chip("Settings", !game.customizing, Modifier.weight(1f)) { game.customizing = false }
+                Chip("Customize", game.customizing, Modifier.weight(1f)) { game.customizing = true }
+            }
+            if (game.customizing) {
+                CustomizePage(game.settings.look, game.store) { game.change(game.settings.copy(look = it)) }
+            } else {
+                SettingsPage(game.settings, game::change)
+            }
+        }
     }
 }
 
@@ -179,7 +200,7 @@ private fun Player(game: GameViewModel) = WithBack(game, bottom = { BottomRow(ga
         else -> {
             // The answer stays hidden until asked for.
             Column(
-                Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
+                Modifier.fillMaxWidth().height(160.dp).clip(game.settings.look.cardShape()).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
                 Arrangement.Center,
                 Alignment.CenterHorizontally,
             ) {
@@ -190,7 +211,7 @@ private fun Player(game: GameViewModel) = WithBack(game, bottom = { BottomRow(ga
                     Text(answer.title, fontSize = 20.sp, textAlign = TextAlign.Center, maxLines = 3)
                     if (answer.artist.isNotEmpty()) Text(answer.artist, textAlign = TextAlign.Center)
                 } else {
-                    Text("?", fontSize = 72.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                    Text(Look.asText(game.settings.look.secret), fontSize = 72.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
                     TextButton({ game.revealed = true }) { Text("Reveal") }
                 }
             }
@@ -198,9 +219,8 @@ private fun Player(game: GameViewModel) = WithBack(game, bottom = { BottomRow(ga
             Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
                 Disc(
                     game.playing, game.speed, game::toggle, game::spinStart, game::spin, game::spinEnd,
-                    accent = MaterialTheme.colorScheme.primary, ink = MaterialTheme.colorScheme.background,
                     settings = game.settings,
-                    modifier = Modifier.aspectRatio(1f),
+                    modifier = Modifier.fillMaxSize(game.settings.look.discSize).aspectRatio(1f),
                 )
             }
             val speed = game.speed
