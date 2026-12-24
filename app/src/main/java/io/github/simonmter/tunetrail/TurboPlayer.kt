@@ -17,8 +17,6 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 
-val SPEEDS = listOf(1f, 2f, 5f, 10f, 20f)
-
 /**
  * ExoPlayer's audio sink clamps speed to 8x before handing it to its processor chain. This chain
  * ignores the clamped value and applies [speed], so higher factors work.
@@ -72,6 +70,8 @@ class TurboPlayer(context: Context) {
             DefaultLoadControl.Builder()
                 .setBufferDurationsMs(600_000, 600_000, 1_000, 2_000)
                 .setTargetBufferBytes(32 * 1024 * 1024)
+                // Keep what was played, so that rewinding does not download it again.
+                .setBackBuffer(600_000, true)
                 .build(),
         )
         .build()

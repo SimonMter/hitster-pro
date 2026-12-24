@@ -4,12 +4,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SpinTest {
-    @Test fun fasterTurnsMeanHigherSpeed() {
-        assertEquals(1f, spinSpeed(-900f))
+    @Test fun speedIsContinuous() {
         assertEquals(1f, spinSpeed(0f))
-        assertEquals(5f, spinSpeed(200f))
+        assertEquals(1.13f, spinSpeed(60f), 0.005f)
+        assertEquals(5.75f, spinSpeed(360f), 0.005f)
         assertEquals(20f, spinSpeed(720f))
         assertEquals(20f, spinSpeed(5000f))
+    }
+
+    @Test fun backwardsRewinds() {
+        assertEquals(-1.13f, spinSpeed(-60f), 0.005f)
+        assertEquals(-20f, spinSpeed(-900f))
     }
 
     @Test fun turnsTheShortWayAcrossTheSeam() {

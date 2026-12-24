@@ -26,13 +26,14 @@ import kotlinx.coroutines.delay
 import kotlin.math.atan2
 
 private const val IDLE_DEGREES_PER_SECOND = 200f // 33 rpm
+private const val SAMPLE_MILLIS = 100L
 
 private val Vinyl = Color(0xFF071719)
 private val Groove = Color(0xFF1C3A40)
 
 /**
  * The record. It turns while music plays. Tap it to play or pause; turn it clockwise with a
- * finger to fast forward, quicker turns meaning a higher speed.
+ * finger to fast forward or counterclockwise to rewind, quicker turns meaning a higher speed.
  */
 @Composable
 fun Disc(
@@ -40,7 +41,7 @@ fun Disc(
     speed: Float,
     onTap: () -> Unit,
     onSpinStart: () -> Unit,
-    onSpin: (Float) -> Unit,
+    onSpin: (speed: Float, seconds: Float) -> Unit,
     onSpinEnd: () -> Unit,
     accent: Color,
     ink: Color,
@@ -71,11 +72,17 @@ fun Disc(
     if (spinning) {
         LaunchedEffect(Unit) {
             var last = withFrameNanos { it }
+            var previous = 0f
             travelled = 0f
             while (true) {
-                delay(150)
+                delay(SAMPLE_MILLIS)
                 val now = withFrameNanos { it }
-                spin(spinSpeed(travelled / ((now - last) / 1e9f)))
+                val seconds = (now - last) / 1e9f
+                val raw = travelled / seconds
+                // Average two samples against jitter, but stop at once when the finger rests.
+                val velocity = if (raw == 0f) 0f else if (previous == 0f) raw else (raw + previous) / 2
+                spin(spinSpeed(velocity), seconds)
+                previous = raw
                 travelled = 0f
                 last = now
             }
@@ -142,6 +149,6 @@ fun Disc(
                 rotate(i * 24f) { drawCircle(accent, r * dot, center + Offset(0f, -r * distance)) }
             }
         }
-        Text(if (playing) "Pause" else "Play", color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(if (playing) "Pause" else "Play", color = ink, fontSize = 30.sp, fontWeight = FontWeight.Bold)
     }
 }

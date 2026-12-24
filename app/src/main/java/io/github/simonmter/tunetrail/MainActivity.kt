@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 
 private val Ink = Color(0xFF0E2A2E)
 private val Panel = Color(0xFF17414A)
@@ -48,7 +49,7 @@ class MainActivity : ComponentActivity() {
                 ),
             ) {
                 Surface(Modifier.fillMaxSize()) {
-                    Box(Modifier.safeDrawingPadding().padding(24.dp)) { App(game) }
+                    Box(Modifier.safeDrawingPadding().padding(horizontal = 12.dp, vertical = 8.dp)) { App(game) }
                 }
             }
         }
@@ -62,7 +63,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun App(game: GameViewModel) {
-    BackHandler(game.screen != Screen.HOME) { game.home() }
+    BackHandler(game.screen != Screen.HOME) { game.back() }
     when (game.screen) {
         Screen.HOME -> Home(game)
         Screen.SCAN -> Scan(game)
@@ -104,7 +105,13 @@ private fun Home(game: GameViewModel) = Centered {
 }
 
 @Composable
-private fun Scan(game: GameViewModel) = Centered {
+private fun WithBack(game: GameViewModel, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxSize()) {
+    TextButton(game::back) { Text("← Back", fontSize = 20.sp) }
+    Centered(content)
+}
+
+@Composable
+private fun Scan(game: GameViewModel) = WithBack(game) {
     val context = LocalContext.current
     var granted by remember {
         mutableStateOf(context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
@@ -119,11 +126,10 @@ private fun Scan(game: GameViewModel) = Centered {
         Text("Tunetrail needs the camera to read cards. If nothing happens, allow it in the app settings.", textAlign = TextAlign.Center)
         BigButton("Allow camera") { ask.launch(Manifest.permission.CAMERA) }
     }
-    TextButton(game::home) { Text("Cancel") }
 }
 
 @Composable
-private fun Player(game: GameViewModel) = Centered {
+private fun Player(game: GameViewModel) = WithBack(game) {
     val error = game.error
     when {
         game.loading -> {
@@ -159,23 +165,21 @@ private fun Player(game: GameViewModel) = Centered {
                     TextButton({ game.revealed = true }) { Text("Reveal") }
                 }
             }
-            // Takes whatever height is left, so small screens get a smaller disc.
-            Disc(
-                game.playing, game.speed, game::toggle, game::spinStart, game::spin, game::spinEnd,
-                accent = Amber, ink = Ink,
-                modifier = Modifier.weight(1f, fill = false).aspectRatio(1f),
-            )
-            Text("Spin the disc to fast forward", fontSize = 12.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(game::restart) { Text("Restart") }
-                OutlinedButton({ game.skip() }) { Text("+10 s") }
+            // The disc gets all the remaining room.
+            Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+                Disc(
+                    game.playing, game.speed, game::toggle, game::spinStart, game::spin, game::spinEnd,
+                    accent = Amber, ink = Ink,
+                    modifier = Modifier.aspectRatio(1f),
+                )
             }
-            val speedLabel = "Speed ${game.speed.toInt()}×"
-            if (game.speed > 1f) BigButton(speedLabel, game::nextSpeed)
-            else OutlinedButton(game::nextSpeed, Modifier.fillMaxWidth().height(64.dp)) { Text(speedLabel, fontSize = 20.sp) }
+            val speed = game.speed
+            Text(
+                if (speed == 1f) "Spin to fast forward or rewind"
+                else String.format(Locale.US, "%.2f×", speed).replace('-', '−'),
+                fontSize = if (speed == 1f) 14.sp else 32.sp,
+                modifier = Modifier.height(48.dp),
+            )
         }
     }
-    Spacer(Modifier.height(8.dp))
-    TextButton(game::scan) { Text("Scan next card") }
-    TextButton(game::home) { Text("Home") }
 }

@@ -35,6 +35,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var playing by mutableStateOf(false)
         private set
+    /** Negative while rewinding. */
     var speed by mutableStateOf(1f)
         private set
     var answer by mutableStateOf<Answer?>(null)
@@ -46,7 +47,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     var set by mutableStateOf(sets.first())
 
     private var job: Job? = null
-    private var beforeSpin: Pair<Float, Boolean>? = null // speed and whether it was playing
+    private var wasPlaying: Boolean? = null // set while the disc is being spun
+    private var rewindTo: Long? = null
+    private var scanned = false
     private var last: (() -> Unit)? = null
 
     init {
@@ -77,7 +80,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         screen = Screen.HOME
     }
 
-    fun onScanned(scan: Scan) = load {
+    /** Back from the player leads to where the song came from. */
+    fun back() {
+        if (screen == Screen.PLAYER && scanned) scan() else home()
+    }
+
+    fun onScanned(scan: Scan) = load(fromScan = true) {
         when (scan) {
             is Scan.Video -> scan.url to null
             is Scan.Card -> fromList(scan) ?: guess(scan)
@@ -105,7 +113,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     /** Plays a random song of the chosen set, for playing without printed cards. */
     fun random() {
         val file = set.file
-        load {
+        load(fromScan = false) {
             val song = lists.songs(file).randomOrNull() ?: error("This song list is empty")
             song.url to Answer(song.artist, song.title, song.year)
         }
@@ -115,11 +123,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         last?.invoke()
     }
 
-    private fun load(pick: () -> Pair<String, Answer?>) {
+    private fun load(fromScan: Boolean, pick: () -> Pair<String, Answer?>) {
         stop()
+        scanned = fromScan
         screen = Screen.PLAYER
         loading = true
-        last = { load(pick) }
+        last = { load(fromScan, pick) }
         job = viewModelScope.launch {
             try {
                 val (audio, known) = withContext(Dispatchers.IO) {
@@ -143,35 +152,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         job?.cancel()
         player.exo.stop()
         player.exo.clearMediaItems()
-        beforeSpin = null
+        wasPlaying = null
+        rewindTo = null
         changeSpeed(1f)
         loading = false
         error = null
         answer = null
         revealed = false
-    }
-
-    private fun changeSpeed(value: Float) {
-        speed = value
-        player.speed = value
-    }
-
-    fun nextSpeed() = changeSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.size])
-
-    fun spinStart() {
-        beforeSpin = speed to player.exo.playWhenReady
-        player.exo.play()
-    }
-
-    fun spin(value: Float) {
-        if (beforeSpin != null && value != speed) changeSpeed(value)
-    }
-
-    fun spinEnd() {
-        val (oldSpeed, wasPlaying) = beforeSpin ?: return
-        beforeSpin = null
-        changeSpeed(oldSpeed)
-        player.exo.playWhenReady = wasPlaying
     }
 
     fun toggle() {
@@ -184,12 +171,46 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun restart() {
-        player.exo.seekTo(0)
+    fun spinStart() {
+        wasPlaying = player.exo.playWhenReady
         player.exo.play()
     }
 
-    fun skip() = player.exo.seekTo(player.exo.currentPosition + 10_000)
+    /** Called repeatedly while the disc is spun; [seconds] is the time since the last call. */
+    fun spin(value: Float, seconds: Float) {
+        if (wasPlaying == null) return
+        speed = value
+        if (value > 0) {
+            rewindTo = null
+            setPlayerSpeed(value)
+        } else {
+            // Audio cannot run backwards, so jump back and let short snippets play.
+            setPlayerSpeed(1f)
+            val from = rewindTo ?: player.exo.currentPosition
+            val target = (from + value * seconds * 1000).toLong().coerceAtLeast(0)
+            rewindTo = target
+            player.exo.seekTo(target)
+        }
+    }
+
+    fun spinEnd() {
+        val resume = wasPlaying ?: return
+        wasPlaying = null
+        rewindTo = null
+        changeSpeed(1f)
+        player.exo.playWhenReady = resume
+    }
+
+    private fun changeSpeed(value: Float) {
+        speed = value
+        setPlayerSpeed(value)
+    }
+
+    /** Skips changes too small to hear, as each one reconfigures the audio output. */
+    private fun setPlayerSpeed(value: Float) {
+        val current = player.speed
+        if (value != current && (value == 1f || kotlin.math.abs(value - current) > current * 0.02f)) player.speed = value
+    }
 
     fun pause() = player.exo.pause()
 

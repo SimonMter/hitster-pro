@@ -24,7 +24,7 @@ class DiscTest {
 
     private fun show() = rule.setContent {
         Disc(
-            playing = false, speed = 1f, onTap = { taps++ }, onSpinStart = {}, onSpin = { speeds += it },
+            playing = false, speed = 1f, onTap = { taps++ }, onSpinStart = {}, onSpin = { speed, _ -> speeds += speed },
             onSpinEnd = { ends++ }, accent = Color.Yellow, ink = Color.Black, modifier = Modifier.size(300.dp),
         )
     }
@@ -53,22 +53,22 @@ class DiscTest {
         rule.waitForIdle()
     }
 
-    @Test fun twoTurnsASecondGiveTopSpeed() {
-        val seen = spin(800.0)
+    @Test fun fastTurnsGiveTopSpeed() {
+        val seen = spin(900.0)
         assertEquals("$seen", 20f, seen.max())
         release()
         assertEquals(1, ends)
         assertEquals(0, taps)
     }
 
-    @Test fun oneSlowerTurnGivesAMiddleSpeed() {
-        val seen = spin(240.0)
-        assertEquals("$seen", 5f, seen.max())
+    @Test fun slowerTurnGivesAnInBetweenSpeed() {
+        val last = spin(240.0).last()
+        assertEquals(spinSpeed(240f), last, 0.5f)
     }
 
-    @Test fun turningBackwardsDoesNotSpeedUp() {
-        val seen = spin(-800.0)
-        assertEquals("$seen", 1f, seen.max())
+    @Test fun turningBackwardsRewinds() {
+        val seen = spin(-900.0)
+        assertEquals("$seen", -20f, seen.min())
     }
 
     @Test fun restingFingerDropsBackToNormalSpeed() {

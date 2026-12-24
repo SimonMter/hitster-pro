@@ -1,12 +1,22 @@
 package io.github.simonmter.tunetrail
 
-private val STEPS = listOf(1f, 2f, 3f, 5f, 8f, 12f, 16f, 20f)
+import kotlin.math.abs
+
+const val MAX_SPEED = 20f
+private const val FULL_SPEED_TURN = 720f // degrees per second: two turns a second
+private const val DEAD_ZONE = 15f
 
 /**
- * Playback speed for a finger turning the disc at [degreesPerSecond] (clockwise is positive).
- * Two turns a second give 20x. Coarse steps avoid reconfiguring the audio output all the time.
+ * Speed for a finger turning the disc at [degreesPerSecond]. Positive (clockwise) fast forwards,
+ * negative rewinds, and a resting finger gives 1x. Continuous, and squared so that slow turns
+ * allow fine control: a gentle 60 degrees per second is 1.13x.
  */
-fun spinSpeed(degreesPerSecond: Float): Float = STEPS.lastOrNull { it <= degreesPerSecond / 36f } ?: 1f
+fun spinSpeed(degreesPerSecond: Float): Float {
+    if (abs(degreesPerSecond) < DEAD_ZONE) return 1f
+    val share = minOf(abs(degreesPerSecond) / FULL_SPEED_TURN, 1f)
+    val speed = 1f + (MAX_SPEED - 1f) * share * share
+    return if (degreesPerSecond > 0) speed else -speed
+}
 
 /** The shortest way from angle [from] to angle [to], in degrees from -180 to 180. */
 fun turn(from: Float, to: Float): Float = ((to - from) % 360f + 540f) % 360f - 180f

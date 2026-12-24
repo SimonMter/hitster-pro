@@ -4,8 +4,8 @@ An unofficial Android player for music timeline card games. Scan a card, hear th
 on your timeline, then reveal the answer. Not affiliated with or endorsed by the makers of Hitster.
 
 - Scans the QR code on a card and plays the matching song, without Spotify and without ads.
-- Speed button: 1×, 2×, 5×, 10×, 20×.
-- A spinning record: tap it to play or pause, turn it clockwise with your finger to fast forward.
+- A spinning record: tap it to play or pause, turn it with your finger to fast forward (clockwise)
+  or rewind (counterclockwise), at any speed up to 20×.
 - "Play a random song" for playing without cards.
 - QR codes containing a YouTube link work too, so you can print your own cards.
 
