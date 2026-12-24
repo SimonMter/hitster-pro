@@ -67,7 +67,7 @@ fun SettingsPage(s: Settings, change: (Settings) -> Unit) {
         Section("Screen") {
             Toggle("Keep the screen on", s.keepScreenOn) { change(s.copy(keepScreenOn = it)) }
         }
-        Chip("Reset everything", false, Modifier.fillMaxWidth()) { change(Settings(look = s.look)) }
+        Chip("Reset everything", false, Modifier.fillMaxWidth()) { change(Settings(look = s.look, advancedEditor = s.advancedEditor)) }
         Spacer(Modifier.height(8.dp))
     }
 }

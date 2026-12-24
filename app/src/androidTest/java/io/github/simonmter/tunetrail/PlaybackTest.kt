@@ -74,6 +74,25 @@ class PlaybackTest {
         }
     }
 
+    @Test fun equaliserHearsTheMusic() {
+        val player = main { TurboPlayer(context) }
+        try {
+            main {
+                player.exo.setMediaItem(MediaItem.fromUri(Uri.fromFile(tone(10))))
+                player.exo.prepare()
+                player.exo.play()
+            }
+            var peak = 0f
+            repeat(40) {
+                Thread.sleep(50)
+                peak = maxOf(peak, player.meter.now().max())
+            }
+            assertTrue("peak $peak", peak > 0.5f)
+        } finally {
+            main { player.exo.release() }
+        }
+    }
+
     @Test fun localFileReaches20x() = measure(Uri.fromFile(tone(600)).toString())
 
     /** Spinning changes speed many times in quick succession; the last value must win. */

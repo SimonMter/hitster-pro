@@ -44,6 +44,11 @@ class SettingsTest {
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
         tap(rule.onNodeWithText("Customize"))
+        // The simple editor comes first; the save slots belong to the advanced one.
+        if (!store.load().advancedEditor) {
+            rule.onNodeWithText("Slot 1").assertDoesNotExist()
+            tap(rule.onNodeWithText("Advanced mode"))
+        }
         tap(rule.onNodeWithText("Candy"))
         val candy = Look.THEMES.first { it.first == "Candy" }.second
         assertEquals(candy, store.load().look)

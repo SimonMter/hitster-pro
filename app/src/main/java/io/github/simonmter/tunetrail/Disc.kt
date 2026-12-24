@@ -47,6 +47,7 @@ fun Disc(
     modifier: Modifier = Modifier,
     settings: Settings = Settings(),
     small: Boolean = false, // the preview in the editor
+    levels: (() -> FloatArray)? = null,
 ) {
     val look = settings.look
     val idle = settings.rpm * 6f // degrees per second
@@ -61,6 +62,18 @@ fun Disc(
     val start by rememberUpdatedState(onSpinStart)
     val spin by rememberUpdatedState(onSpin)
     val end by rememberUpdatedState(onSpinEnd)
+
+    // The equaliser needs a fresh reading every frame.
+    var bars by remember { mutableStateOf<FloatArray?>(null) }
+    val read by rememberUpdatedState(levels)
+    if (look.disc == DiscStyle.BARS && levels != null) {
+        LaunchedEffect(Unit) {
+            while (true) {
+                withFrameNanos { }
+                bars = read?.invoke()?.copyOf()
+            }
+        }
+    }
 
     // Turn on its own. Capped, because a disc at 20x would only flicker.
     if (playing && !held) {
@@ -155,7 +168,7 @@ fun Disc(
             }
             Canvas(Modifier.matchParentSize()) { drawGlow(look, look.glow * pulse) }
         }
-        Canvas(Modifier.matchParentSize().graphicsLayer { rotationZ = angle }) { drawRecord(look) }
+        Canvas(Modifier.matchParentSize().graphicsLayer { rotationZ = angle }) { drawRecord(look, bars) }
         val words = if (playing) "Pause" else "Play"
         if (look.centreText != Centre.NOTHING) {
             val symbol = look.centreText == Centre.SYMBOL

@@ -20,8 +20,11 @@ release and rejects years from before the artist's career. It sends them the art
 
 ## Customize
 
-The second tab of the settings screen: ready-made themes, a random look, three save slots, any
+The second tab of the settings screen, simple at first with an advanced mode: ready-made themes, a random look, three save slots, any
 colour, wallpapers, record designs, materials, middle shapes, markers, edges and answer card styles.
+
+The equaliser record design moves with the music, wallpapers can be animated, and the launcher icon
+follows the theme.
 
 ## How it works
 

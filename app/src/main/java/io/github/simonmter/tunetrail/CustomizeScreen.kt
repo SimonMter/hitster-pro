@@ -36,6 +36,7 @@ private val BACKS = listOf(0xFF0E2A2E, 0xFF10162B, 0xFF000000, 0xFF24102A, 0xFF2
 fun CustomizePage(settings: Settings, store: SettingsStore, update: (Settings) -> Unit) {
     val look = settings.look
     fun change(value: Look) = update(settings.copy(look = value))
+    val advanced = settings.advancedEditor
     var saved by remember { mutableStateOf((1..3).map { store.savedLook(it) }) }
     Column(Modifier.fillMaxSize()) {
         Preview(look)
@@ -43,11 +44,12 @@ fun CustomizePage(settings: Settings, store: SettingsStore, update: (Settings) -
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 12.dp),
             Arrangement.spacedBy(16.dp),
         ) {
+            Toggle("Advanced mode", advanced) { update(settings.copy(advancedEditor = it)) }
             Section("Themes") {
                 Chips("Start from", Look.THEMES, Look.THEMES.firstOrNull { it.second == look }, { it?.first.orEmpty() }) { it?.let { t -> change(t.second) } }
                 Chip("Surprise me", false, Modifier.fillMaxWidth()) { change(Look.random()) }
             }
-            Section("My looks") {
+            if (advanced) Section("My looks") {
                 for (slot in 1..3) {
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                         Text("Slot $slot", Modifier.weight(1f), fontSize = 16.sp)
@@ -59,43 +61,47 @@ fun CustomizePage(settings: Settings, store: SettingsStore, update: (Settings) -
             }
             Section("Colours") {
                 ColourPicker("Main colour", look.accent, BRIGHT) { change(look.copy(accent = it)) }
-                ColourPicker("Second colour", look.second, BRIGHT) { change(look.copy(second = it)) }
+                if (advanced) ColourPicker("Second colour", look.second, BRIGHT) { change(look.copy(second = it)) }
                 ColourPicker("Background", look.background, BACKS) { change(look.copy(background = it)) }
             }
             Section("Wallpaper") {
                 Chips("Pattern", Pattern.entries, look.pattern, { it.label }) { change(look.copy(pattern = it)) }
-                Slide("Pattern strength", look.patternStrength, 0.1f..1f, 0.05f, ::percent) { change(look.copy(patternStrength = it)) }
+                if (advanced) Slide("Pattern strength", look.patternStrength, 0.1f..1f, 0.05f, ::percent) { change(look.copy(patternStrength = it)) }
                 Toggle("Moving wallpaper", look.moving) { change(look.copy(moving = it)) }
-                if (look.moving) Slide("Movement speed", look.motion, 0.25f..3f, 0.25f, ::percent) { change(look.copy(motion = it)) }
+                if (advanced && look.moving) Slide("Movement speed", look.motion, 0.25f..3f, 0.25f, ::percent) { change(look.copy(motion = it)) }
             }
             Section("Record") {
                 Chips("Design", DiscStyle.entries, look.disc, { it.label }) { change(look.copy(disc = it)) }
-                Chips("Material", Material.entries, look.material, { it.label }) { change(look.copy(material = it)) }
-                if (look.disc == DiscStyle.GROOVES) {
-                    Slide("Number of grooves", look.grooves.toFloat(), 1f..24f, 1f, { "${it.roundToInt()}" }) { change(look.copy(grooves = it.roundToInt())) }
-                } else {
-                    Slide("Amount of detail", look.detail, 0.4f..2f, 0.1f, ::percent) { change(look.copy(detail = it)) }
+                if (advanced) {
+                    Chips("Material", Material.entries, look.material, { it.label }) { change(look.copy(material = it)) }
+                    if (look.disc == DiscStyle.GROOVES) {
+                        Slide("Number of grooves", look.grooves.toFloat(), 1f..24f, 1f, { "${it.roundToInt()}" }) { change(look.copy(grooves = it.roundToInt())) }
+                    } else {
+                        Slide("Amount of detail", look.detail, 0.4f..2f, 0.1f, ::percent) { change(look.copy(detail = it)) }
+                    }
+                    Slide("Size", look.discSize, 0.6f..1f, 0.05f, ::percent) { change(look.copy(discSize = it)) }
+                    Slide("Glow", look.glow, 0f..1f, 0.1f, ::percent) { change(look.copy(glow = it)) }
                 }
-                Slide("Size", look.discSize, 0.6f..1f, 0.05f, ::percent) { change(look.copy(discSize = it)) }
-                Slide("Glow", look.glow, 0f..1f, 0.1f, ::percent) { change(look.copy(glow = it)) }
             }
-            Section("Middle") {
-                Chips("Shape", Shape.entries, look.centre, { it.label }) { change(look.copy(centre = it)) }
-                Slide("Shape size", look.centreSize, 0.2f..0.55f, 0.01f, ::percent) { change(look.copy(centreSize = it)) }
-                Chips("On top", Centre.entries, look.centreText, { it.label }) { change(look.copy(centreText = it)) }
-            }
-            Section("Markers") {
-                Chips("Kind", Marker.entries, look.marker, { it.label }) { change(look.copy(marker = it)) }
-                Slide("How many", look.markers.toFloat(), 0f..12f, 1f, { "${it.roundToInt()}" }) { change(look.copy(markers = it.roundToInt())) }
-                Slide("Marker size", look.markerSize, 0.5f..2f, 0.1f, ::percent) { change(look.copy(markerSize = it)) }
-            }
-            Section("Edge") {
-                Chips("Style", Rim.entries, look.rim, { it.label }) { change(look.copy(rim = it)) }
-                Slide("Width", look.rimWidth, 0.5f..3f, 0.25f, ::percent) { change(look.copy(rimWidth = it)) }
-            }
-            Section("Answer card") {
-                Chips("Shape", CardShape.entries, look.card, { it.label }) { change(look.copy(card = it)) }
-                Chips("Hidden song symbol", Look.SECRETS, look.secret, Look::asText) { change(look.copy(secret = it)) }
+            if (advanced) {
+                Section("Middle") {
+                    Chips("Shape", Shape.entries, look.centre, { it.label }) { change(look.copy(centre = it)) }
+                    Slide("Shape size", look.centreSize, 0.2f..0.55f, 0.01f, ::percent) { change(look.copy(centreSize = it)) }
+                    Chips("On top", Centre.entries, look.centreText, { it.label }) { change(look.copy(centreText = it)) }
+                }
+                Section("Markers") {
+                    Chips("Kind", Marker.entries, look.marker, { it.label }) { change(look.copy(marker = it)) }
+                    Slide("How many", look.markers.toFloat(), 0f..12f, 1f, { "${it.roundToInt()}" }) { change(look.copy(markers = it.roundToInt())) }
+                    Slide("Marker size", look.markerSize, 0.5f..2f, 0.1f, ::percent) { change(look.copy(markerSize = it)) }
+                }
+                Section("Edge") {
+                    Chips("Style", Rim.entries, look.rim, { it.label }) { change(look.copy(rim = it)) }
+                    Slide("Width", look.rimWidth, 0.5f..3f, 0.25f, ::percent) { change(look.copy(rimWidth = it)) }
+                }
+                Section("Answer card") {
+                    Chips("Shape", CardShape.entries, look.card, { it.label }) { change(look.copy(card = it)) }
+                    Chips("Hidden song symbol", Look.SECRETS, look.secret, Look::asText) { change(look.copy(secret = it)) }
+                }
             }
             Section("App icon") {
                 Toggle("Match the theme", settings.matchIcon) { update(settings.copy(matchIcon = it)) }
@@ -122,6 +128,11 @@ private fun Preview(look: Look) {
             Disc(
                 playing = true, speed = 1f, onTap = {}, onSpinStart = {}, onSpin = { _, _ -> }, onSpinEnd = {},
                 modifier = Modifier.size(144.dp * look.discSize), settings = Settings(look = look, haptics = false), small = true,
+                // There is no music here, so the equaliser gets a made-up wave.
+                levels = {
+                    val t = System.nanoTime() / 1e9
+                    FloatArray(BANDS) { (0.5 + 0.45 * kotlin.math.sin(t * 5 + it * 0.9)).toFloat() }
+                },
             )
         }
     }

@@ -223,6 +223,7 @@ private fun Player(game: GameViewModel) = WithBack(game, bottom = { BottomRow(ga
                 Disc(
                     game.playing, game.speed, game::toggle, game::spinStart, game::spin, game::spinEnd,
                     settings = game.settings,
+                    levels = { game.player.meter.now() },
                     modifier = Modifier.fillMaxSize(game.settings.look.discSize).aspectRatio(1f),
                 )
             }

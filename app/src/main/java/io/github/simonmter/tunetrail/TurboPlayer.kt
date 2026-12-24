@@ -15,6 +15,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 
 /**
@@ -23,14 +24,16 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
  */
 @OptIn(UnstableApi::class)
 @Suppress("DEPRECATION")
-private class TurboChain : DefaultAudioSink.AudioProcessorChain {
+private class TurboChain(private val meter: LevelMeter) : DefaultAudioSink.AudioProcessorChain {
     @Volatile var speed = 1f
     private val sonic = SonicAudioProcessor()
+    private val tap = TeeAudioProcessor(meter) // copies the audio to the level meter
 
-    override fun getAudioProcessors(): Array<AudioProcessor> = arrayOf(sonic)
+    override fun getAudioProcessors(): Array<AudioProcessor> = arrayOf(tap, sonic)
 
     override fun applyPlaybackParameters(playbackParameters: PlaybackParameters): PlaybackParameters {
         val s = speed
+        meter.speed = s
         sonic.setSpeed(s)
         sonic.setPitch(1f)
         return PlaybackParameters(s)
@@ -46,7 +49,8 @@ private class TurboChain : DefaultAudioSink.AudioProcessorChain {
 
 @OptIn(UnstableApi::class)
 class TurboPlayer(context: Context) {
-    private val chain = TurboChain()
+    val meter = LevelMeter()
+    private val chain = TurboChain(meter)
 
     val exo: ExoPlayer = ExoPlayer.Builder(
         context,

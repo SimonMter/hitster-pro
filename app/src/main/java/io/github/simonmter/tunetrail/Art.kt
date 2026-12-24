@@ -66,7 +66,8 @@ fun DrawScope.drawShape(shape: Shape, centre: Offset, r: Float, colour: Color) {
 }
 
 /** The record in its resting position; the caller rotates it. */
-fun DrawScope.drawRecord(look: Look) {
+/** [levels] from 0 to 1 drive the equaliser design; without them it rests. */
+fun DrawScope.drawRecord(look: Look, levels: FloatArray? = null) {
     val accent = Color(look.accent)
     val second = Color(look.second)
     val back = Color(look.background)
@@ -128,9 +129,13 @@ fun DrawScope.drawRecord(look: Look) {
         }
         DiscStyle.BARS -> {
             val n = count(36)
-            val random = Random(7)
+            val inner = maxOf(0.46f, look.centreSize + 0.07f)
             for (i in 0 until n) rotate(i * 360f / n) {
-                drawLine(mark.copy(alpha = 0.45f), center + Offset(0f, -r * 0.46f), center + Offset(0f, -r * (0.56f + random.nextFloat() * 0.36f)), r * 0.04f, StrokeCap.Round)
+                // Bass to treble and back again, so that there is no seam in the circle.
+                val at = i * 2 * BANDS / n
+                val band = if (at < BANDS) at else 2 * BANDS - 1 - at
+                val level = levels?.get(band.coerceIn(0, BANDS - 1))?.coerceIn(0f, 1f) ?: 0f
+                drawLine(mark.copy(alpha = 0.45f + 0.5f * level), center + Offset(0f, -r * inner), center + Offset(0f, -r * (inner + 0.03f + (0.93f - inner) * level)), r * 0.04f, StrokeCap.Round)
             }
         }
         DiscStyle.GALAXY -> {

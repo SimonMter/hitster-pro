@@ -20,6 +20,7 @@ data class Settings(
     val musicWhileScratching: Float = 0.4f,
     val look: Look = Look(),
     val matchIcon: Boolean = true,
+    val advancedEditor: Boolean = false,
     val keepScreenOn: Boolean = true,
 )
 
@@ -47,6 +48,7 @@ class SettingsStore(context: Context) {
             prefs.getFloat("musicWhileScratching", d.musicWhileScratching),
             Look.fromJson(prefs.getString("look", null)),
             prefs.getBoolean("matchIcon", d.matchIcon),
+            prefs.getBoolean("advancedEditor", d.advancedEditor),
             prefs.getBoolean("keepScreenOn", d.keepScreenOn),
         )
     }
@@ -59,6 +61,7 @@ class SettingsStore(context: Context) {
         .putBoolean("scratch", s.scratch).putFloat("scratchVolume", s.scratchVolume)
         .putFloat("scratchTone", s.scratchTone).putFloat("musicWhileScratching", s.musicWhileScratching)
         .putString("look", s.look.toJson()).putBoolean("matchIcon", s.matchIcon)
+        .putBoolean("advancedEditor", s.advancedEditor)
 .putBoolean("keepScreenOn", s.keepScreenOn)
         .apply()
 
