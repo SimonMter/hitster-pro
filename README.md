@@ -1,0 +1,33 @@
+# Tunetrail
+
+An unofficial Android player for music timeline card games. Scan a card, hear the song, place it
+on your timeline, then reveal the answer. Not affiliated with or endorsed by the makers of Hitster.
+
+- Scans the QR code on a card and plays the matching song, without Spotify and without ads.
+- Speed button: 1×, 2×, 5×, 10×, 20×.
+- "Play a random song" for playing without cards.
+- QR codes containing a YouTube link work too, so you can print your own cards.
+
+## How it works
+
+Card numbers are matched to YouTube videos using the community lists in
+[songseeker-hitster-playlists](https://github.com/andygruber/songseeker-hitster-playlists) (MIT),
+downloaded at runtime. Audio is resolved with
+[NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) and played with Media3.
+
+## Build
+
+Needs JDK 17 and the Android SDK (set `sdk.dir` in `local.properties`).
+
+```sh
+./gradlew assembleDebug                 # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest             # card link and list parsing
+./gradlew connectedDebugAndroidTest     # playback speed and stream lookup, needs a device
+```
+
+## Limits
+
+- Playing YouTube audio this way is against YouTube's terms of service, and such an app is not
+  accepted on Google Play. It is meant to be installed by hand for personal use.
+- When YouTube changes its site, lookups can break. Updating NewPipe Extractor usually fixes that.
+- NewPipe Extractor is GPL-3.0, so if you share the app, share its source under GPL-3.0 as well.
