@@ -72,8 +72,8 @@ private fun App(game: GameViewModel) {
 }
 
 @Composable
-private fun Centered(content: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxSize(),
+private fun Centered(modifier: Modifier = Modifier.fillMaxSize(), content: @Composable ColumnScope.() -> Unit) = Column(
+    modifier,
     verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     horizontalAlignment = Alignment.CenterHorizontally,
     content = content,
@@ -105,9 +105,14 @@ private fun Home(game: GameViewModel) = Centered {
 }
 
 @Composable
-private fun WithBack(game: GameViewModel, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxSize()) {
+private fun WithBack(
+    game: GameViewModel,
+    bottom: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) = Column(Modifier.fillMaxSize()) {
     TextButton(game::back) { Text("← Back", fontSize = 20.sp) }
-    Centered(content)
+    Centered(Modifier.weight(1f).fillMaxWidth(), content)
+    bottom()
 }
 
 @Composable
@@ -129,7 +134,7 @@ private fun Scan(game: GameViewModel) = WithBack(game) {
 }
 
 @Composable
-private fun Player(game: GameViewModel) = WithBack(game) {
+private fun Player(game: GameViewModel) = WithBack(game, bottom = { BottomRow(game) }) {
     val error = game.error
     when {
         game.loading -> {
@@ -137,18 +142,10 @@ private fun Player(game: GameViewModel) = WithBack(game) {
             Text("Finding the song…")
         }
         error != null -> {
-            Text(error, textAlign = TextAlign.Center)
+            Text("That didn't work.", textAlign = TextAlign.Center)
             BigButton("Try again", game::retry)
         }
         else -> {
-            // Shown before the reveal too, so nobody trusts a guessed song by mistake.
-            if (game.answer?.guessed == true) {
-                Text(
-                    "⚠ Not from the song list. Found by searching, so the song or year might be wrong. The year printed on your card counts.",
-                    color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.Center,
-                )
-            }
             // The answer stays hidden until asked for.
             Column(
                 Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(24.dp)).background(Panel).padding(16.dp),
@@ -180,6 +177,27 @@ private fun Player(game: GameViewModel) = WithBack(game) {
                 fontSize = if (speed == 1f) 14.sp else 32.sp,
                 modifier = Modifier.height(48.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun BottomRow(game: GameViewModel) {
+    // Bottom corners: details on the left, the next random song on the right.
+    Box(Modifier.fillMaxWidth().height(56.dp)) {
+        val error = game.error
+        val message = when {
+            game.loading -> null
+            error != null -> error
+            // Available before the reveal too, so nobody trusts a guessed song by mistake.
+            game.answer?.guessed == true ->
+                "Not from the song list. Found by searching, so the song or year might be wrong. " +
+                    "The year printed on your card counts."
+            else -> null
+        }
+        if (message != null) InfoButton(message, MaterialTheme.colorScheme.error, Modifier.align(Alignment.CenterStart))
+        if (!game.scanned) {
+            Button(game::random, Modifier.align(Alignment.CenterEnd).height(48.dp)) { Text("Next song", fontSize = 18.sp) }
         }
     }
 }

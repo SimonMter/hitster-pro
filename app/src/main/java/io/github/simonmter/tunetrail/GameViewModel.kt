@@ -50,7 +50,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private var job: Job? = null
     private var wasPlaying: Boolean? = null // set while the disc is being spun
     private var rewindTo: Long? = null
-    private var scanned = false
+    /** Whether the current song came from a card, not from "random song". */
+    var scanned by mutableStateOf(false)
+        private set
     private var last: (() -> Unit)? = null
 
     init {
