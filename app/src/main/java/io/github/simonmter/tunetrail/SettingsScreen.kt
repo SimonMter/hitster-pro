@@ -55,7 +55,8 @@ fun SettingsPage(s: Settings, change: (Settings) -> Unit) {
             Slide("Top speed", s.maxSpeed, 2f..20f, 1f, { "${it.roundToInt()}×" }) { change(s.copy(maxSpeed = it)) }
             Slide("Turns per second for top speed", s.turnsForMax, 0.5f..4f, 0.25f, { String.format(Locale.US, "%.2f", it) }) { change(s.copy(turnsForMax = it)) }
             Toggle("Rewind by turning backwards", s.rewind) { change(s.copy(rewind = it)) }
-            Chips("Record speed", listOf(33, 45, 78), s.rpm, { "$it rpm" }) { change(s.copy(rpm = it)) }
+            Slide("Record speed", s.rpm.toFloat(), 10f..78f, 1f, { "${it.roundToInt()} rpm" }) { change(s.copy(rpm = it.roundToInt())) }
+            Hint("Turn the disc at this speed for normal playback, slower for slow motion, faster to skip ahead.")
             Toggle("Vibrate while spinning", s.haptics) { change(s.copy(haptics = it)) }
         }
         Section("Sound") {

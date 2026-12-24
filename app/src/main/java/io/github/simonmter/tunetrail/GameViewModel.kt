@@ -53,7 +53,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var playing by mutableStateOf(false)
         private set
-    /** Negative while rewinding. */
+    /** Negative while rewinding, 0 while a finger holds the disc still. */
     var speed by mutableStateOf(1f)
         private set
     var answer by mutableStateOf<Answer?>(null)
@@ -266,7 +266,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun spinStart() {
         wasPlaying = player.exo.playWhenReady
         if (settings.scratch) {
-            player.exo.volume = settings.musicWhileScratching // leave room for the scratching
             scratch.start(settings.scratchVolume, settings.scratchTone)
         }
         player.exo.play()
@@ -276,14 +275,18 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun spin(value: Float, seconds: Float) {
         if (wasPlaying == null) return
         speed = value
-        // A resting finger reports exactly 1x and makes no sound.
-        scratch.move(if (value == 1f) 0f else value / settings.maxSpeed)
-        if (value > 0) {
+        // Slow motion and a resting finger are just the music; skipping ahead or back scratches.
+        val scratching = settings.scratch && (value < 0 || value > 1)
+        scratch.move(if (scratching) value / settings.maxSpeed else 0f)
+        player.exo.volume = if (scratching) settings.musicWhileScratching else 1f
+        if (value >= 0) {
             rewindTo = null
-            setPlayerSpeed(value)
+            if (value > 0) setPlayerSpeed(value)
+            player.exo.playWhenReady = value > 0
         } else {
             // Audio cannot run backwards, so jump back and let short snippets play.
             setPlayerSpeed(1f)
+            player.exo.play()
             val from = rewindTo ?: player.exo.currentPosition
             val target = (from + value * seconds * 1000).toLong().coerceAtLeast(0)
             rewindTo = target

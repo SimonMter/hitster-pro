@@ -66,17 +66,22 @@ class DiscTest {
         assertEquals(spinSpeed(240f), last, 0.5f)
     }
 
+    @Test fun turningSlowerThanTheRecordIsSlowMotion() {
+        val last = spin(99.0).last()
+        assertEquals(0.5f, last, 0.1f)
+    }
+
     @Test fun turningBackwardsRewinds() {
         val seen = spin(-900.0)
         assertEquals("$seen", -20f, seen.min())
     }
 
-    @Test fun restingFingerDropsBackToNormalSpeed() {
+    @Test fun restingFingerStopsTheRecord() {
         spin(800.0)
         rule.onNodeWithContentDescription("Play").performTouchInput { advanceEventTime(600) }
         rule.mainClock.advanceTimeBy(600)
         rule.waitForIdle()
-        assertEquals("$speeds", 1f, speeds.last())
+        assertEquals("$speeds", 0f, speeds.last())
     }
 
     @Test fun tapIsNotASpin() {

@@ -24,7 +24,7 @@ data class Settings(
     val maxSpeed: Float = 20f,
     val turnsForMax: Float = 2f,
     val rewind: Boolean = true,
-    val rpm: Int = 33,
+    val rpm: Int = DEFAULT_RPM,
     val haptics: Boolean = true,
     val scratch: Boolean = true,
     val scratchVolume: Float = 1f,

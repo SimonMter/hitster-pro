@@ -86,13 +86,13 @@ class PlaybackTest {
                 player.exo.play()
             }
             Thread.sleep(2000)
-            for (last in listOf(1.13f, 8f, 20f, 2.47f, 1f)) {
+            for (last in listOf(1.13f, 8f, 0.5f, 20f, 0.25f, 1f)) {
                 for (speed in listOf(2f, 8f, 12f, 20f, 8f, 16f, 8f, last)) {
                     main { player.speed = speed }
                     Thread.sleep(150)
                 }
-                Thread.sleep(1500)
-                val measured = rate(player, 3000)
+                Thread.sleep(2500) // audio still queued from the earlier speed has to play out
+                val measured = rate(player, 8000) // long enough to average out position jitter
                 Log.i("TunetrailTest", "after rapid changes requested=$last measured=$measured")
                 assertTrue("at $last x measured $measured", measured > last * 0.95 && measured < last * 1.05)
             }
@@ -120,6 +120,28 @@ class PlaybackTest {
             assertTrue("position $position", position in 288_000..293_000)
             main { game.spinEnd() }
             assertTrue("paused before the spin, so paused after it", main { !exo.playWhenReady })
+        } finally {
+            main { exo.release() }
+        }
+    }
+
+    @Test fun heldDiscStopsAndSlowSpinPlaysSlowly() {
+        val game = main { GameViewModel(context.applicationContext as android.app.Application) }
+        val exo = game.player.exo
+        try {
+            main {
+                exo.setMediaItem(MediaItem.fromUri(Uri.fromFile(tone(600))))
+                exo.prepare()
+                game.spinStart()
+            }
+            Thread.sleep(1000)
+            main { game.spin(0f, 0.1f) }
+            Thread.sleep(500)
+            assertTrue("moved while held", kotlin.math.abs(rate(game.player, 1000)) < 0.05)
+            main { game.spin(0.5f, 0.1f) }
+            Thread.sleep(1500)
+            val slow = rate(game.player, 3000)
+            assertTrue("slow motion measured $slow", slow in 0.45..0.55)
         } finally {
             main { exo.release() }
         }

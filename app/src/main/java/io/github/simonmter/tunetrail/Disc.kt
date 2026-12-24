@@ -31,8 +31,8 @@ import kotlin.math.atan2
 private const val SAMPLE_MILLIS = 100L
 
 /**
- * The record. It turns while music plays. Tap it to play or pause; turn it clockwise with a
- * finger to fast forward or counterclockwise to rewind, quicker turns meaning a higher speed.
+ * The record. It turns while music plays. Tap it to play or pause. Turned by a finger, the music
+ * follows: slow motion, fast forward, a standstill when held, or rewind when turned backwards.
  */
 @Composable
 fun Disc(
@@ -87,9 +87,9 @@ fun Disc(
                 // Average two samples against jitter, but stop at once when the finger rests.
                 val velocity = if (raw == 0f) 0f else if (previous == 0f) raw else (raw + previous) / 2
                 val o = options
-                val target = spinSpeed(velocity, o.maxSpeed, o.turnsForMax * 360f, o.rewind)
+                val target = spinSpeed(velocity, o.maxSpeed, o.turnsForMax * 360f, o.rewind, o.rpm * 6f)
                 spin(target, seconds)
-                if (o.haptics && target != 1f) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                if (o.haptics && target != 1f && target != 0f) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 previous = raw
                 travelled = 0f
                 last = now
